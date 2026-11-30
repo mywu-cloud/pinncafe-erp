@@ -89,3 +89,5 @@ pre.json { margin: 0; white-space: pre-wrap; word-break: break-all; font-size: 1
 .quick { border: 1px dashed var(--brand); border-radius: 8px; padding: 10px 12px 0; margin: 10px 0; background: #fcfaf7; }
 .quick-title { font-weight: 600; margin-bottom: 8px; }
 td .inline > button.link, label .inline > button.link { flex: none; white-space: nowrap; }
+.manual-bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 10px; }
+.manual-frame { width: 100%; height: calc(100vh - 160px); min-height: 480px; border: 1px solid var(--line); border-radius: 10px; background: #fff; }

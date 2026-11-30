@@ -1,0 +1,622 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>咖啡烘豆進銷存｜圖解使用手冊</title>
+<style>
+/* 單一檔案、無外部資源：下載後可離線閱讀。紅 = 增加／入庫／入帳，綠 = 減少／出庫／出帳 */
+:root { --bg:#f6f3ee; --panel:#fff; --ink:#2b2420; --muted:#7a6f66; --line:#e4ddd3; --brand:#6f4e37; --up:#c62828; --up-bg:#fdecea; --down:#1b7f3b; --down-bg:#e8f5ec; --warn:#b26a00; --warn-bg:#fff4e0; }
+* { box-sizing: border-box; }
+body { margin:0; font:15px/1.75 "Noto Sans TC","PingFang TC","Microsoft JhengHei",system-ui,sans-serif; color:var(--ink); background:var(--bg); }
+.wrap { max-width:960px; margin:0 auto; padding:24px 18px 60px; }
+header.cover { background:var(--brand); color:#fff; border-radius:14px; padding:28px 26px; margin-bottom:22px; }
+header.cover h1 { margin:0 0 6px; font-size:26px; }
+header.cover p { margin:0; opacity:.9; }
+nav.toc { background:var(--panel); border:1px solid var(--line); border-radius:12px; padding:14px 20px; margin-bottom:26px; }
+nav.toc ol { margin:6px 0 0; padding-left:22px; columns:2; column-gap:30px; }
+nav.toc a { color:var(--brand); text-decoration:none; }
+nav.toc a:hover { text-decoration:underline; }
+section.ch { background:var(--panel); border:1px solid var(--line); border-radius:12px; padding:20px 24px; margin-bottom:22px; }
+h2 { font-size:21px; margin:0 0 10px; padding-bottom:8px; border-bottom:2px solid var(--brand); }
+h3 { font-size:17px; margin:22px 0 6px; color:var(--brand); }
+p { margin:6px 0; }
+.where { display:inline-block; background:#efe7dd; color:var(--brand); border-radius:6px; padding:0 8px; font-size:13px; font-weight:600; }
+ol.steps { counter-reset:s; list-style:none; padding:0; margin:10px 0; }
+ol.steps > li { counter-increment:s; position:relative; padding:4px 0 6px 40px; }
+ol.steps > li::before { content:counter(s); position:absolute; left:0; top:4px; width:28px; height:28px; border-radius:50%; background:var(--brand); color:#fff; font-weight:700; text-align:center; line-height:28px; font-size:14px; }
+.co { display:inline-block; min-width:20px; height:20px; border-radius:50%; background:#e0a100; color:#2b2420; font:700 12px/20px system-ui; text-align:center; vertical-align:middle; margin:0 3px; box-shadow:0 0 0 2px #fff; }
+.tip, .warn, .note { border-radius:8px; padding:8px 12px; margin:10px 0; font-size:14px; }
+.tip { background:#eef6ff; border-left:4px solid #3b7bd5; }
+.warn { background:var(--warn-bg); border-left:4px solid var(--warn); }
+.note { background:#f5f1ea; border-left:4px solid var(--brand); }
+.up { color:var(--up); font-weight:600; } .down { color:var(--down); font-weight:600; }
+table.doc { width:100%; border-collapse:collapse; margin:8px 0; font-size:14px; }
+table.doc th, table.doc td { border:1px solid var(--line); padding:6px 8px; text-align:left; vertical-align:top; }
+table.doc th { background:#faf7f2; }
+code { background:#f3eee7; padding:0 5px; border-radius:4px; font-size:13px; }
+
+/* ---------- 模擬畫面（圖解） ---------- */
+figure.shot { margin:12px 0 16px; border:1px solid #cfc4b6; border-radius:10px; overflow:hidden; background:var(--bg); font-size:13px; line-height:1.45; box-shadow:0 2px 8px rgba(60,40,20,.08); break-inside:avoid; }
+figure.shot .bar { background:var(--brand); color:#fff; padding:6px 12px; font-weight:600; display:flex; gap:8px; align-items:center; }
+figure.shot .bar .dots { letter-spacing:3px; opacity:.7; }
+figure.shot .body { padding:12px 14px; display:flex; gap:12px; }
+figure.shot .side { width:120px; flex:none; background:#fff; border:1px solid var(--line); border-radius:6px; padding:6px 0; }
+figure.shot .side div { padding:2px 10px; color:var(--ink); }
+figure.shot .side .g { color:var(--muted); font-size:11px; padding-top:6px; }
+figure.shot .side .on { background:#f3ede5; border-left:3px solid var(--brand); font-weight:700; }
+figure.shot .main { flex:1; min-width:0; }
+figure.shot .ttl { font-size:15px; font-weight:700; margin-bottom:8px; }
+figure.shot figcaption { padding:6px 12px; background:#efe7dd; color:var(--muted); font-size:12px; }
+.m-row { display:flex; flex-wrap:wrap; gap:8px; align-items:flex-end; margin-bottom:8px; }
+.m-f { display:flex; flex-direction:column; font-size:11px; color:var(--muted); min-width:110px; flex:1; }
+.m-f span.in { display:block; background:#fff; border:1px solid var(--line); border-radius:5px; padding:3px 7px; color:var(--ink); font-size:12px; min-height:24px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.m-f span.sel::after { content:" ▾"; color:var(--muted); float:right; }
+.m-btn { display:inline-block; border:1px solid var(--line); background:#fff; border-radius:5px; padding:3px 10px; font-size:12px; white-space:nowrap; }
+.m-btn.pri { background:var(--brand); color:#fff; border-color:var(--brand); }
+.m-btn.dan { color:var(--up); border-color:#e9b4b0; }
+.m-link { color:var(--brand); text-decoration:underline; font-size:12px; white-space:nowrap; }
+.m-card { background:#fff; border:1px solid var(--line); border-radius:6px; overflow:hidden; }
+.m-tbl { width:100%; border-collapse:collapse; font-size:12px; }
+.m-tbl th { background:#faf7f2; color:var(--muted); font-weight:600; text-align:left; padding:4px 6px; border-bottom:1px solid var(--line); white-space:nowrap; }
+.m-tbl td { padding:4px 6px; border-bottom:1px solid var(--line); white-space:nowrap; }
+.m-tbl td.n, .m-tbl th.n { text-align:right; }
+.m-tag { display:inline-block; padding:0 6px; border-radius:8px; font-size:11px; background:#eee; }
+.m-tag.w { background:var(--warn-bg); color:var(--warn); } .m-tag.u { background:var(--up-bg); color:var(--up); }
+.m-sec { font-weight:700; margin:8px 0 4px; font-size:12px; }
+.m-quick { border:1px dashed var(--brand); border-radius:6px; padding:6px 8px; background:#fcfaf7; margin:6px 0; }
+.m-tot { display:flex; justify-content:flex-end; gap:16px; font-size:12px; margin-top:6px; }
+.m-act { display:flex; gap:6px; justify-content:flex-end; margin-top:8px; flex-wrap:wrap; }
+.m-modal { background:#fff; border:1px solid var(--line); border-radius:8px; padding:10px 12px; box-shadow:0 4px 14px rgba(40,30,20,.12); }
+.m-notice { background:var(--warn-bg); color:var(--warn); border-radius:5px; padding:4px 8px; font-size:12px; margin-bottom:6px; }
+
+/* ---------- 流程圖 ---------- */
+.flow { display:flex; flex-wrap:wrap; align-items:center; gap:6px; margin:10px 0; }
+.flow .b { background:#fff; border:2px solid var(--brand); border-radius:8px; padding:6px 10px; font-weight:600; font-size:14px; }
+.flow .b.s { border-style:dashed; font-weight:400; }
+.flow .a { color:var(--brand); font-weight:700; }
+
+footer { text-align:center; color:var(--muted); font-size:12px; margin-top:30px; }
+@media (max-width:640px) { nav.toc ol { columns:1; } figure.shot .side { display:none; } section.ch { padding:16px; } }
+@media print {
+  body { background:#fff; font-size:12pt; }
+  .wrap { max-width:none; padding:0; }
+  nav.toc { break-after:page; }
+  section.ch { border:0; padding:0; break-before:page; }
+  header.cover { -webkit-print-color-adjust:exact; print-color-adjust:exact; }
+  figure.shot, .co, ol.steps > li::before, .m-btn.pri, figure.shot .bar { -webkit-print-color-adjust:exact; print-color-adjust:exact; }
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header class="cover">
+  <h1>☕ 咖啡烘豆進銷存　圖解使用手冊</h1>
+  <p>從第一次設定、進貨、烘焙、銷貨、收付款到報表，照著步驟做就能上手。　版本：2026-11-30</p>
+</header>
+
+<nav class="toc">
+  <b>目錄</b>
+  <ol>
+    <li><a href="#c0">先認識系統</a></li>
+    <li><a href="#c1">第一次設定（開帳）</a></li>
+    <li><a href="#c2">建立品項（生豆、熟豆、產品）</a></li>
+    <li><a href="#c3">進貨單</a></li>
+    <li><a href="#c4">烘焙批次</a></li>
+    <li><a href="#c5">銷貨單、列印、發票</a></li>
+    <li><a href="#c6">收款、付款與帳戶</a></li>
+    <li><a href="#c7">費用支出</a></li>
+    <li><a href="#c8">退貨／折讓</a></li>
+    <li><a href="#c9">訂閱</a></li>
+    <li><a href="#c10">庫存查詢與盤點</a></li>
+    <li><a href="#c11">銀行對帳</a></li>
+    <li><a href="#c12">報表</a></li>
+    <li><a href="#c13">系統：使用者、日誌、匯入備份</a></li>
+    <li><a href="#c14">每日／每月工作清單</a></li>
+    <li><a href="#c15">常見問題</a></li>
+  </ol>
+</nav>
+
+<!-- ============================================================ 0 -->
+<section class="ch" id="c0">
+<h2>1. 先認識系統</h2>
+<h3>整體流程</h3>
+<div class="flow">
+  <span class="b">供應商</span><span class="a">→</span><span class="b">進貨單</span><span class="a">→</span><span class="b">生豆庫存（批號）</span><span class="a">→</span><span class="b">烘焙批次</span><span class="a">→</span><span class="b">熟豆庫存</span>
+</div>
+<div class="flow">
+  <span class="b">熟豆＋包材</span><span class="a">→</span><span class="b">產品</span><span class="a">→</span><span class="b">銷貨單</span><span class="a">→</span><span class="b">應收帳款</span><span class="a">→</span><span class="b">銀行收支（入帳沖帳）</span>
+</div>
+<div class="flow">
+  <span class="b">進貨單／費用</span><span class="a">→</span><span class="b">應付帳款</span><span class="a">→</span><span class="b">銀行收支（出帳沖帳）</span><span class="a">→</span><span class="b s">銀行對帳</span>
+</div>
+
+<h3>畫面說明</h3>
+<figure class="shot">
+  <div class="bar"><span>☕ 咖啡烘豆進銷存</span><span class="co">1</span><span style="flex:1"></span><span style="font-weight:400;font-size:12px">you@example.com（管理者）</span><span class="co">2</span></div>
+  <div class="body">
+    <div class="side"><div class="g">交易</div><div class="on">進貨單</div><div>銷貨單</div><div class="g">生產</div><div>烘焙批次</div><div class="g">庫存</div><div>生豆庫存查詢</div><div class="g">…</div><div class="g">系統</div><div>商店資料</div><div>使用手冊</div></div>
+    <div class="main">
+      <div class="ttl">進貨單</div>
+      <div class="m-row"><div class="m-f">起日<span class="in">2026-11-01</span></div><div class="m-f">迄日<span class="in">2026-11-30</span></div><div class="m-f">供應商<span class="in sel">全部</span></div><span class="m-btn">查詢</span><span class="co">3</span><span style="flex:1"></span><span class="m-btn">⬇ 匯出 Excel</span><span class="co">4</span><span class="m-btn pri">＋ 新增進貨單</span><span class="co">5</span></div>
+      <div class="m-card"><table class="m-tbl"><tr><th>日期</th><th>單號</th><th>供應商</th><th class="n">合計</th><th>付款</th></tr>
+        <tr><td>11/28</td><td>P20261128-01</td><td>生豆商 A</td><td class="n">18,450</td><td><span class="m-tag w">未付</span></td></tr>
+        <tr><td>11/12</td><td>P20261112-01</td><td>包材行 B</td><td class="n">3,200</td><td><span class="m-tag">已付清</span></td></tr></table></div>
+      <div style="font-size:11px;color:var(--muted);margin-top:4px">↑ 點任一列打開該張單 <span class="co">6</span></div>
+    </div>
+  </div>
+  <figcaption>每個頁面的共同版面</figcaption>
+</figure>
+<ol class="steps">
+  <li><span class="co">1</span> 手機上按左上角 ☰ 打開選單；左側選單依「交易、生產、庫存、財務、報表、主檔、系統」分組。沒有權限的選單會自動隱藏。</li>
+  <li><span class="co">2</span> 右上角顯示目前登入的 email 與角色。</li>
+  <li><span class="co">3</span> 查詢頁幾乎都有「起日／迄日」，改完條件按「查詢」。</li>
+  <li><span class="co">4</span> 查詢結果都能「⬇ 匯出 Excel」。</li>
+  <li><span class="co">5</span> 右上方主按鈕用來新增單據或資料。</li>
+  <li><span class="co">6</span> 點列表任一列可檢視、修改或刪除。</li>
+</ol>
+<div class="note"><b>顏色慣例（台灣習慣）：</b><span class="up">紅色 = 增加／入庫／入帳</span>，<span class="down">綠色 = 減少／出庫／出帳</span>。黃底標籤代表需要注意（未付、未收、不足、即將到期）。</div>
+<div class="tip"><b>單號自動產生：</b>進貨單 <code>P日期-流水號</code>、生豆批號 <code>L日期-流水號</code>、烘焙批次 <code>R日期-流水號</code>、銷貨單 <code>S日期-流水號</code>。欄位留空就自動產生，也可以自己填（不能重複）。</div>
+</section>
+
+<!-- ============================================================ 1 -->
+<section class="ch" id="c1">
+<h2>2. 第一次設定（開帳）</h2>
+<p>建議依下面順序做一次，之後日常就只要開單。</p>
+<table class="doc">
+  <tr><th>順序</th><th>做什麼</th><th>位置</th></tr>
+  <tr><td>①</td><td>填商店資料（印在銷貨單上）</td><td>系統 → 商店資料</td></tr>
+  <tr><td>②</td><td>新增員工帳號（只有自己用可跳過）</td><td>系統 → 使用者</td></tr>
+  <tr><td>③</td><td>建立銀行帳戶、現金、LINE Pay、刷卡帳戶</td><td>主檔 → 銀行帳戶</td></tr>
+  <tr><td>④</td><td>建立供應商（含匯款帳戶）、客戶</td><td>主檔 → 供應商、客戶</td></tr>
+  <tr><td>⑤</td><td>登錄手上已有的生豆、包材</td><td>庫存 → 期初庫存</td></tr>
+  <tr><td>⑥</td><td>建立熟豆品項、產品、產品配方（第 3 章）</td><td>主檔</td></tr>
+</table>
+
+<h3>① 商店資料　<span class="where">系統 → 商店資料</span></h3>
+<figure class="shot">
+  <div class="bar"><span class="dots">●●●</span>商店資料</div>
+  <div class="body"><div class="main">
+    <div class="m-row"><div class="m-f">店名／公司名稱<span class="in">PiNN Cafe</span></div><div class="m-f">統一編號<span class="in">12345678</span></div><div class="m-f">電話<span class="in">07-xxx-xxxx</span></div></div>
+    <div class="m-row"><div class="m-f">地址<span class="in">高雄市…</span></div><span class="co">1</span></div>
+    <div class="m-row"><div class="m-f">匯款資訊<span class="in">○○銀行（000）○○分行／戶名／帳號</span></div><span class="co">2</span></div>
+    <div class="m-row"><div class="m-f">銷貨單備註<span class="in">咖啡豆請於常溫陰涼處保存…</span></div><span class="co">3</span></div>
+    <div class="m-act"><span class="m-btn pri">存檔</span><span class="co">4</span></div>
+  </div></div>
+</figure>
+<ol class="steps">
+  <li><span class="co">1</span> 填店名、統一編號、電話、地址（沒填的欄位不會印出）。</li>
+  <li><span class="co">2</span> 匯款資訊只會印在「還有未收金額」的銷貨單上。</li>
+  <li><span class="co">3</span> 銷貨單備註會印在每張單最下方，例如保存方式。</li>
+  <li><span class="co">4</span> 按「存檔」。</li>
+</ol>
+
+<h3>② 使用者　<span class="where">系統 → 使用者</span></h3>
+<ol class="steps">
+  <li>第一個登入的人自動成為「管理者」。</li>
+  <li>按「＋ 新增使用者」，填 email（Google 帳號）、名稱、角色（管理者／烘豆師／門市／會計）。</li>
+  <li><b>同時</b>到 Cloudflare Zero Trust → Access 把這個 email 加進允許名單，對方才登得進來。</li>
+</ol>
+<table class="doc">
+  <tr><th>角色</th><th>可以修改</th><th>只能查看</th></tr>
+  <tr><td>管理者</td><td colspan="2">全部</td></tr>
+  <tr><td>烘豆師</td><td>主檔、進貨、烘焙／盤點／期初、退貨</td><td>客戶、庫存、銷貨、報表</td></tr>
+  <tr><td>門市</td><td>客戶、銷貨、退貨</td><td>主檔、庫存</td></tr>
+  <tr><td>會計</td><td>財務、進貨、銷貨、退貨</td><td>主檔、客戶、生產、庫存、報表</td></tr>
+</table>
+
+<h3>③ 銀行帳戶　<span class="where">主檔 → 銀行帳戶</span></h3>
+<ol class="steps">
+  <li>按「＋ 新增銀行帳戶」，選類型。</li>
+  <li>選「銀行代號」、填帳號，系統自動帶出銀行名稱與顯示名稱（例：<code>台銀 1234</code>）。</li>
+  <li>填<b>期初餘額</b>與<b>期初日期</b>（開帳日的存摺餘額）。</li>
+  <li>現金、LINE Pay、刷卡收單也各建一個帳戶，所有收付款都要記在某個帳戶上。</li>
+</ol>
+
+<h3>④ 供應商與客戶　<span class="where">主檔 → 供應商／客戶</span></h3>
+<ol class="steps">
+  <li>供應商：填名稱、聯絡資料；下方「匯款帳戶」可以加多個，勾一個「預設」。付款時會自動帶出。</li>
+  <li>客戶：選客戶類型與<b>價格等級</b>（零售價／批發價／VIP），開銷貨單時會依等級帶入單價；下方可記錄客戶喜好（烘焙度、研磨、沖煮器具…）。</li>
+  <li>散客不必建客戶，開單時客戶留「散客（不指定）」即可。</li>
+</ol>
+
+<h3>⑤ 期初庫存　<span class="where">庫存 → 期初庫存</span></h3>
+<figure class="shot">
+  <div class="bar"><span class="dots">●●●</span>期初庫存</div>
+  <div class="body"><div class="main">
+    <div class="m-row"><span style="flex:1"></span><span class="m-btn pri">＋ 新增生豆期初</span><span class="co">1</span><span class="m-btn pri">＋ 新增包材期初</span><span class="co">2</span></div>
+    <div class="m-modal">
+      <div class="m-sec">新增生豆期初庫存</div>
+      <div class="m-row"><div class="m-f">期初日期<span class="in">2026-10-31</span></div><span class="co">3</span><div class="m-f">生豆品項<span class="in sel">衣索比亞 耶加雪菲 G1</span></div><div class="m-f">數量 kg<span class="in">12.5</span></div><div class="m-f">每 kg 成本<span class="in">520</span></div></div>
+      <div class="m-act"><span class="m-btn">取消</span><span class="m-btn pri">存檔</span></div>
+    </div>
+  </div></div>
+</figure>
+<ol class="steps">
+  <li><span class="co">1</span> 手上已有的生豆，一支（一批）新增一筆。</li>
+  <li><span class="co">2</span> 包材同樣方式登錄（數量依包材單位）。</li>
+  <li><span class="co">3</span> <b>期初日期請填開帳日的前一天</b>（例：11/1 開始記帳就填 10/31），這樣查詢 11/1 之後的區間，這些數量會出現在「期初」欄。</li>
+</ol>
+<div class="warn">期初不經過進貨單，所以不算進貨金額、不產生應付帳款。熟豆沒有期初：開帳前烘好的熟豆，請補一張烘焙批次。</div>
+</section>
+
+<!-- ============================================================ 2 -->
+<section class="ch" id="c2">
+<h2>3. 建立品項（生豆、熟豆、產品）</h2>
+<div class="note"><b>三種品項的關係：</b>
+<b>生豆品項</b>（進貨買的豆子，例：耶加雪菲 G1）→ 烘焙後變成 <b>熟豆品項</b>（例：耶加雪菲、招牌綜合 中深焙）→ 包裝成 <b>產品</b>（例：耶加雪菲 250g、耶加雪菲 1kg）。<br>
+同一個熟豆品項可以包成多種規格的產品，它們共用同一份熟豆庫存；賣出時依「數量 × 每包淨重」扣熟豆。</div>
+
+<p>品項不需要先一個一個到主檔建立，有三種快速方式：</p>
+<table class="doc">
+  <tr><th>情況</th><th>最快的做法</th></tr>
+  <tr><td>進貨時發現生豆／包材還沒建</td><td>進貨單明細的「＋新增」（方式 A）</td></tr>
+  <tr><td>烘焙時熟豆品項還沒建</td><td>烘焙單熟豆品項旁的「＋新增」（方式 B）</td></tr>
+  <tr><td>一次幫很多支生豆建熟豆品項和產品</td><td>主檔的「從生豆批次建立」（方式 C）</td></tr>
+</table>
+
+<h3>方式 A：進貨單內直接新增生豆／包材　<span class="where">交易 → 進貨單</span></h3>
+<figure class="shot">
+  <div class="bar"><span class="dots">●●●</span>新增進貨單</div>
+  <div class="body"><div class="main">
+    <div class="m-sec">明細</div>
+    <div class="m-card"><table class="m-tbl"><tr><th>類型</th><th>品項</th><th>生豆批號</th><th class="n">數量</th><th class="n">單價</th></tr>
+      <tr><td><span class="m-f"><span class="in sel">生豆</span></span></td><td><span class="m-f" style="display:inline-flex;min-width:150px"><span class="in sel">選擇生豆</span></span> <span class="m-link">＋新增</span><span class="co">1</span></td><td>自動產生</td><td class="n">30</td><td class="n">480</td></tr></table></div>
+    <div class="m-quick">
+      <div class="m-sec">新增生豆品項（建立後自動選取，常用供應商＝本單供應商）</div>
+      <div class="m-row"><div class="m-f">生豆品名 *<span class="in">哥倫比亞 慧蘭 水洗</span></div><span class="co">2</span><div class="m-f">國家<span class="in">哥倫比亞</span></div><div class="m-f">產區<span class="in">慧蘭</span></div><div class="m-f">處理法<span class="in sel">水洗</span></div></div>
+      <div class="m-act"><span class="m-btn">取消</span><span class="m-btn pri">建立並選取</span><span class="co">3</span></div>
+    </div>
+  </div></div>
+</figure>
+<ol class="steps">
+  <li><span class="co">1</span> 下拉選單找不到品項時，按品項旁的「＋新增」。類型選「生豆」就建生豆，選「包材」就建包材。</li>
+  <li><span class="co">2</span> 填品名（必填）與其他資料。包材則填名稱、單位、參考單價。</li>
+  <li><span class="co">3</span> 按「建立並選取」（或按 Enter），新品項會自動選進這一列，其他列的下拉選單也會更新。</li>
+</ol>
+<div class="tip">建好的生豆／包材之後在期初、盤點、產品配方等地方都能直接下拉選取。要補產地、杯測分數、安全庫存等詳細資料，再到「主檔 → 生豆品項／包材」編輯。</div>
+
+<h3>方式 B：烘焙時一鍵建立熟豆品項　<span class="where">生產 → 烘焙批次</span></h3>
+<figure class="shot">
+  <div class="bar"><span class="dots">●●●</span>新增烘焙批次</div>
+  <div class="body"><div class="main">
+    <div class="m-row"><div class="m-f">烘焙日期 *<span class="in">2026-11-30</span></div><div class="m-f">熟豆品項 *<span class="in sel">請選擇</span></div><span class="m-link">＋新增</span><span class="co">2</span><div class="m-f">產出熟豆 kg *<span class="in"></span></div></div>
+    <div class="m-quick">
+      <div class="m-sec">新增熟豆品項（建立後自動選取）</div>
+      <div class="m-row"><div class="m-f">熟豆品項名稱 *<span class="in">衣索比亞 耶加雪菲 G1</span></div><span class="co">3</span><div class="m-f">烘焙度<span class="in sel">淺焙</span></div><div class="m-f">賞味期（天）<span class="in">60</span></div></div>
+      <div class="m-row"><div class="m-f">同時建立產品（每包 g，逗號分隔；留空不建）<span class="in">250,1000</span></div><span class="co">4</span></div>
+      <div class="m-act"><span class="m-btn">取消</span><span class="m-btn pri">建立並選取</span><span class="co">5</span></div>
+    </div>
+    <div class="m-sec">投入生豆</div>
+    <div class="m-card"><table class="m-tbl"><tr><th>生豆批號</th><th class="n">投入 kg</th></tr><tr><td>L20261128-01｜衣索比亞 耶加雪菲 G1｜可用 30.00 kg <span class="co">1</span></td><td class="n">5</td></tr></table></div>
+  </div></div>
+</figure>
+<ol class="steps">
+  <li><span class="co">1</span> 先在「投入生豆」選好生豆批號。</li>
+  <li><span class="co">2</span> 按熟豆品項旁的「＋新增」。</li>
+  <li><span class="co">3</span> 只投入一支生豆時，名稱自動帶入生豆品名；投入多支生豆（綜合豆）時請自己命名，例：<code>招牌綜合 中深焙</code>。</li>
+  <li><span class="co">4</span> 想順便建產品就填每包克數，例 <code>250,1000</code>，會建立「耶加雪菲 G1 250g」、「耶加雪菲 G1 1kg」兩個產品。</li>
+  <li><span class="co">5</span> 按「建立並選取」。順便建的產品<b>售價是空的</b>，記得到「主檔 → 產品」補上零售價、批發價。</li>
+</ol>
+
+<h3>方式 C：從生豆批次建立熟豆品項＋產品　<span class="where">主檔 → 熟豆品項 或 產品</span></h3>
+<figure class="shot">
+  <div class="bar"><span class="dots">●●●</span>從生豆批次建立熟豆品項＋產品</div>
+  <div class="body"><div class="main">
+    <div class="m-sec">1. 選擇生豆 <span class="co">1</span></div>
+    <div class="m-card"><table class="m-tbl"><tr><th></th><th>生豆品名</th><th class="n">目前庫存 kg</th><th>熟豆品項</th></tr>
+      <tr><td>☑</td><td>衣索比亞 耶加雪菲 G1</td><td class="n">25.00</td><td></td></tr>
+      <tr><td>☑</td><td>哥倫比亞 慧蘭 水洗</td><td class="n">30.00</td><td></td></tr>
+      <tr><td>☐</td><td>巴西 喜拉朵</td><td class="n">18.00</td><td><span class="m-tag">已有同名</span></td></tr></table></div>
+    <div class="m-sec">2. 共同設定 <span class="co">2</span></div>
+    <div class="m-row"><div class="m-f">烘焙度<span class="in sel">中焙</span></div><div class="m-f">熟豆名稱加上烘焙度<span class="in sel">否</span></div><div class="m-f">賞味期（天）<span class="in">60</span></div><div class="m-f">產品類別<span class="in sel">單品豆</span></div></div>
+    <div class="m-sec">3. 包裝規格 <span class="m-btn">＋ 新增規格</span> <span class="co">3</span></div>
+    <div class="m-card" style="display:inline-block"><table class="m-tbl"><tr><th>每包淨重 g</th><th>預設零售價</th><th>預設批發價</th></tr><tr><td>250</td><td>450</td><td>380</td></tr><tr><td>1000</td><td>1600</td><td>1350</td></tr></table></div>
+    <div class="m-act" style="justify-content:flex-start"><span class="m-btn">產生預覽</span><span class="co">4</span></div>
+    <div class="m-sec">4. 預覽（名稱、售價可直接修改）<span class="co">5</span></div>
+    <div class="m-card"><table class="m-tbl"><tr><th>熟豆品項／產品名稱</th><th class="n">每包 g</th><th>零售價</th><th>批發價</th><th></th></tr>
+      <tr><td><b>衣索比亞 耶加雪菲 G1</b></td><td></td><td></td><td></td><td><span class="m-tag u">新熟豆品項</span></td></tr>
+      <tr><td>　衣索比亞 耶加雪菲 G1 250g</td><td class="n">250</td><td>480</td><td>400</td><td></td></tr>
+      <tr><td>　衣索比亞 耶加雪菲 G1 1kg</td><td class="n">1000</td><td>1700</td><td>1450</td><td></td></tr></table></div>
+    <div class="m-act"><span class="m-btn">取消</span><span class="m-btn pri">建立</span><span class="co">6</span></div>
+  </div></div>
+</figure>
+<ol class="steps">
+  <li><span class="co">1</span> 勾選要建立的生豆。預設已勾「有庫存、還沒有同名熟豆品項」的生豆；可按「全選」。</li>
+  <li><span class="co">2</span> 設定烘焙度、名稱是否加烘焙度（例：<code>耶加雪菲 淺焙</code>）、賞味期、產品類別。</li>
+  <li><span class="co">3</span> 設定包裝規格，預設 250g、1kg，可加減規格並填預設售價。只想建熟豆品項就把規格全部刪除。</li>
+  <li><span class="co">4</span> 按「產生預覽」。</li>
+  <li><span class="co">5</span> 在預覽裡逐筆修改名稱與售價（改熟豆名稱時，產品名稱會跟著改）。</li>
+  <li><span class="co">6</span> 按「建立」。熟豆品項名稱已存在就沿用，同名產品會略過，最後會顯示建立幾筆、略過幾筆。</li>
+</ol>
+
+<h3>手動建立與產品配方</h3>
+<ol class="steps">
+  <li><span class="where">主檔 → 產品</span>「＋ 新增產品」：選「使用熟豆品項」並填「每包淨重（g）」，銷貨時才知道要扣多少熟豆。器具、禮盒等不扣熟豆的，熟豆品項選「不扣熟豆」。</li>
+  <li><span class="where">主檔 → 產品配方</span>：點產品，設定每包用到的包材（夾鏈袋、標籤、濾掛袋…）與用量。之後每賣一包就自動扣包材。</li>
+  <li>主檔資料被單據用過之後不能刪除，請改成「停用」，停用後就不會出現在下拉選單裡。</li>
+</ol>
+</section>
+
+<!-- ============================================================ 3 -->
+<section class="ch" id="c3">
+<h2>4. 進貨單　<span class="where">交易 → 進貨單</span></h2>
+<figure class="shot">
+  <div class="bar"><span class="dots">●●●</span>新增進貨單</div>
+  <div class="body"><div class="main">
+    <div class="m-row"><div class="m-f">進貨日期 *<span class="in">2026-11-28</span></div><div class="m-f">進貨單號<span class="in" style="color:#aaa">自動產生</span></div><div class="m-f">供應商 *<span class="in sel">生豆商 A</span></div><span class="co">1</span><div class="m-f">應付日期<span class="in">2026-12-31</span></div></div>
+    <div class="m-sec">明細 <span class="m-btn">＋ 新增一筆</span> <span class="co">2</span></div>
+    <div class="m-card"><table class="m-tbl"><tr><th>類型</th><th>品項</th><th>生豆批號</th><th class="n">數量</th><th class="n">單價</th><th class="n">小計</th><th class="n">攤提</th><th class="n">入庫成本/單位</th></tr>
+      <tr><td>生豆</td><td>衣索比亞 耶加雪菲 G1</td><td style="color:#aaa">自動產生</td><td class="n">30</td><td class="n">480</td><td class="n">14,400</td><td class="n">900</td><td class="n">510.00</td></tr>
+      <tr><td>包材</td><td>250g 單向閥夾鏈袋（個）</td><td></td><td class="n">500</td><td class="n">6</td><td class="n">3,000</td><td class="n"></td><td class="n">6.00</td></tr></table></div>
+    <div class="m-tot"><span>明細小計 17,400</span><span>運費／報關費 <b>600</b> <span class="co">3</span></span><span>稅額 <b>300</b></span><span><b>合計 18,300</b></span></div>
+    <div class="m-act"><span class="m-btn">取消</span><span class="m-btn pri">存檔</span><span class="co">4</span></div>
+  </div></div>
+</figure>
+<ol class="steps">
+  <li><span class="co">1</span> 按「＋ 新增進貨單」，填進貨日期、選供應商；有發票號碼、應付日期也一起填。</li>
+  <li><span class="co">2</span> 每一列選類型（生豆／包材）、品項、數量（生豆單位是 kg）、單價。品項不在選單裡就按「＋新增」（見第 3 章方式 A）。生豆可填存放位置；批號留空自動產生。</li>
+  <li><span class="co">3</span> 填運費／報關費與稅額。這兩項<b>只攤給生豆</b>，依 kg 比例算進每 kg 成本；包材維持原單價。</li>
+  <li><span class="co">4</span> 按「存檔」：生豆<span class="up">入庫並產生批號</span>，包材<span class="up">入庫</span>，同時產生應付帳款（付款狀態「未付」）。</li>
+</ol>
+<div class="warn"><b>什麼時候進貨單會鎖定？</b>單上的生豆批號已經被用過（烘焙、盤點、樣品、進貨退出…），或已經有付款紀錄。鎖定後只能檢視；要修改請先刪掉付款沖帳，退貨請按「進貨退出」。</div>
+<h3>付款給供應商</h3>
+<p>打開進貨單按「登錄付款」，會自動帶入供應商、金額、要沖銷的單據，詳見第 7 章。</p>
+</section>
+
+<!-- ============================================================ 4 -->
+<section class="ch" id="c4">
+<h2>5. 烘焙批次　<span class="where">生產 → 烘焙批次</span></h2>
+<p>只要記錄三件事：<b>投入哪幾批生豆、各幾公斤、產出多少熟豆</b>。失重率和熟豆成本自動算。</p>
+<figure class="shot">
+  <div class="bar"><span class="dots">●●●</span>新增烘焙批次</div>
+  <div class="body"><div class="main">
+    <div class="m-row"><div class="m-f">烘焙日期 *<span class="in">2026-11-30</span></div><span class="co">1</span><div class="m-f">批次編號<span class="in" style="color:#aaa">自動產生</span></div><div class="m-f">熟豆品項 *<span class="in sel">招牌綜合 中深焙</span></div><span class="co">2</span><div class="m-f">產出熟豆 kg *<span class="in">8.4</span></div><span class="co">4</span></div>
+    <div class="m-sec">投入生豆 <span class="m-btn">＋ 新增一筆</span></div>
+    <div class="m-card"><table class="m-tbl"><tr><th>生豆批號</th><th class="n">投入 kg</th><th class="n">成本/kg</th><th class="n">投入成本</th></tr>
+      <tr><td>L20261128-01｜巴西 喜拉朵｜可用 18.00 kg</td><td class="n">6</td><td class="n">380.00</td><td class="n">2,280</td></tr>
+      <tr><td>L20261112-02｜衣索比亞 西達摩｜可用 9.00 kg</td><td class="n">4</td><td class="n">520.00</td><td class="n">2,080</td></tr></table></div>
+    <div style="margin-top:2px"><span class="co">3</span></div>
+    <div class="m-tot"><span>投入總重 <span class="down">−10.00 kg</span></span><span>產出熟豆 <span class="up">+8.40 kg</span></span><span>失重率 16.0%</span><span>投入總成本 4,360</span><span><b>熟豆成本/kg 519.05</b></span><span class="co">5</span></div>
+    <div class="m-act"><span class="m-btn">取消</span><span class="m-btn pri">存檔</span></div>
+  </div></div>
+</figure>
+<ol class="steps">
+  <li><span class="co">1</span> 按「＋ 新增烘焙批次」，填烘焙日期。</li>
+  <li><span class="co">2</span> 選熟豆品項；沒有的話按「＋新增」直接建立（見第 3 章方式 B）。</li>
+  <li><span class="co">3</span> 在「投入生豆」選批號並填投入 kg，綜合豆就多加幾列。選單只會列出還有庫存的批號，並顯示可用量與每 kg 成本。</li>
+  <li><span class="co">4</span> 填產出熟豆 kg。</li>
+  <li><span class="co">5</span> 確認失重率與熟豆成本後存檔：生豆<span class="down">扣庫存</span>、熟豆<span class="up">入庫</span>。</li>
+</ol>
+<div class="warn">失重率不在 10%～25% 時，存檔前會跳出提醒，請確認公斤數沒輸入錯。生豆不夠、生豆進貨日晚於烘焙日、產出大於投入，都不能存檔。</div>
+<div class="tip">熟豆已經賣出（被銷貨用掉）之後，這個烘焙批次就會鎖定。賞味期限 = 烘焙日 + 熟豆品項的賞味天數。</div>
+</section>
+
+<!-- ============================================================ 5 -->
+<section class="ch" id="c5">
+<h2>6. 銷貨單、列印、發票　<span class="where">交易 → 銷貨單</span></h2>
+<figure class="shot">
+  <div class="bar"><span class="dots">●●●</span>新增銷貨單</div>
+  <div class="body"><div class="main">
+    <div class="m-row"><div class="m-f">銷貨日期 *<span class="in">2026-11-30</span></div><div class="m-f">客戶<span class="in sel">好鄰居咖啡（批發價）</span></div><span class="co">1</span><div class="m-f">通路<span class="in sel">LINE</span></div><div class="m-f">付款方式<span class="in sel">轉帳</span></div></div>
+    <div class="m-sec">明細 <span class="m-btn">＋ 新增一筆</span></div>
+    <div class="m-card"><table class="m-tbl"><tr><th>產品</th><th>研磨</th><th class="n">數量</th><th class="n">單價</th><th class="n">小計</th><th class="n">扣熟豆</th></tr>
+      <tr><td>招牌綜合 中深焙 1kg</td><td>原豆</td><td class="n">3</td><td class="n">1,350</td><td class="n">4,050</td><td class="n down">−3.00</td></tr>
+      <tr><td>衣索比亞 耶加雪菲 G1 250g</td><td>手沖</td><td class="n">4</td><td class="n">400</td><td class="n">1,600</td><td class="n down">−1.00</td></tr></table></div>
+    <div style="margin-top:2px"><span class="co">2</span></div>
+    <div class="m-act"><span class="m-btn">🖨 列印</span><span class="co">4</span><span class="m-btn">退貨／折讓</span><span class="m-btn">登錄發票</span><span class="co">5</span><span class="m-btn">登錄收款</span><span class="co">6</span><span class="m-btn">取消</span><span class="m-btn pri">存檔</span><span class="co">3</span></div>
+  </div></div>
+</figure>
+<ol class="steps">
+  <li><span class="co">1</span> 按「＋ 新增銷貨單」，選客戶（散客就不選）、通路、付款方式。單價會依客戶的價格等級帶入。</li>
+  <li><span class="co">2</span> 每一列選產品、研磨度、數量。右邊顯示會扣多少熟豆。</li>
+  <li><span class="co">3</span> 存檔：熟豆依<b>先進先出</b>從最早的烘焙批次<span class="down">扣庫存</span>，有配方的產品同時<span class="down">扣包材</span>，並產生應收帳款。</li>
+  <li><span class="co">4</span> 存檔後重新打開這張單，可按「🖨 列印」。</li>
+  <li><span class="co">5</span> 發票開好後按「登錄發票」記下發票號碼。</li>
+  <li><span class="co">6</span> 收到錢後按「登錄收款」（見第 7 章）。</li>
+</ol>
+<div class="warn"><b>熟豆不足：</b>存檔時會先提醒，確認後仍可存檔（先出貨、晚點補烘焙批次）。補登烘焙批次後，把這張銷貨單打開重新存檔一次，就會重新分配到正確的批次。</div>
+<div class="note"><b>收款狀態不能手動改</b>：一律由收款沖帳決定（未收／部分收款／已收清）。現金、LINE Pay、刷卡也要登錄收款。</div>
+
+<h3>列印銷貨單</h3>
+<ol class="steps">
+  <li>銷貨單列表勾選要印的單（不勾 = 印查詢結果全部），按「🖨 列印」。</li>
+  <li>選內容：每張一頁／同客戶合併／彙總表。</li>
+  <li>選紙張：A4、A5 橫式（A4 橫切對半）、80mm 熱感紙；選擇是否顯示已收／未收。</li>
+  <li>按列印；在列印視窗選「另存為 PDF」就能存成 PDF 傳給客戶。</li>
+</ol>
+
+<h3>發票　<span class="where">交易 → 發票</span></h3>
+<p>這裡只「登錄」發票資料（實際開立仍在你原本的發票平台）。頁面會列出還沒開發票的銷貨單，可直接補登；金額含稅，系統依 5% 拆出未稅與稅額，並依兩個月一期彙總營業稅，作廢的發票不計入。</p>
+
+<h3>客戶購買紀錄　<span class="where">交易 → 客戶購買紀錄</span></h3>
+<p>選客戶（或散客）與日期區間，看他買過哪些產品、數量與金額，方便推薦與回購提醒。</p>
+</section>
+
+<!-- ============================================================ 6 -->
+<section class="ch" id="c6">
+<h2>7. 收款、付款與帳戶　<span class="where">財務 → 銀行收支</span></h2>
+<p>所有進出的錢都在「銀行收支」記一筆<span class="up">入帳</span>或<span class="down">出帳</span>，再勾選要「沖銷」的單據，單據的收付款狀態就會自動更新。</p>
+<figure class="shot">
+  <div class="bar"><span class="dots">●●●</span>新增入帳</div>
+  <div class="body"><div class="main">
+    <div class="m-row"><div class="m-f">日期 *<span class="in">2026-11-30</span></div><div class="m-f">帳戶 *<span class="in sel">台銀 1234</span></div><span class="co">1</span><div class="m-f">金額 *<span class="in up">+5,650</span></div><div class="m-f">類別<span class="in sel">銷貨收款</span></div><div class="m-f">客戶<span class="in sel">好鄰居咖啡</span></div></div>
+    <div class="m-sec">沖銷單據 <span class="co">2</span></div>
+    <div class="m-card"><table class="m-tbl"><tr><th></th><th>單號</th><th>日期</th><th class="n">未沖餘額</th><th class="n">本次沖銷</th></tr>
+      <tr><td>☑</td><td>S20261130-01</td><td>11/30</td><td class="n">5,650</td><td class="n">5,650</td></tr>
+      <tr><td>☐</td><td>S20261115-03</td><td>11/15</td><td class="n">1,200</td><td class="n"></td></tr></table></div>
+    <div class="m-act"><span class="m-btn">取消</span><span class="m-btn pri">存檔</span><span class="co">3</span></div>
+  </div></div>
+</figure>
+<ol class="steps">
+  <li><span class="co">1</span> 收款：按「＋ 入帳」（或在銷貨單、「財務 → 應收帳款」按「登錄收款」，會自動帶好資料），選帳戶、金額、類別、客戶。</li>
+  <li><span class="co">2</span> 勾選要沖銷的銷貨單並填本次沖銷金額。一筆款可以沖多張單，一張單也可以分好幾次收。</li>
+  <li><span class="co">3</span> 存檔，銷貨單的收款狀態自動變成「部分收款」或「已收清」。</li>
+</ol>
+<table class="doc">
+  <tr><th>情境</th><th>怎麼記</th></tr>
+  <tr><td>付供應商貨款</td><td>「＋ 出帳」或在進貨單、應付帳款按「登錄付款」，類別「進貨付款」，沖銷進貨單。選供應商會帶出預設匯款帳戶，可一併填匯費。</td></tr>
+  <tr><td>付房租、水電等費用</td><td>先在「費用支出」登錄費用，再出帳沖銷該筆費用（第 8 章）。</td></tr>
+  <tr><td>現金存進銀行、LINE Pay 撥款</td><td>「⇄ 帳戶互轉」，選轉出、轉入帳戶。互轉不能沖帳。</td></tr>
+  <tr><td>LINE Pay／刷卡撥款已扣手續費</td><td>先登錄撥款前的全額入帳並沖銷貨單，再另記一筆類別「手續費」的出帳。</td></tr>
+  <tr><td>退錢給客戶</td><td>出帳、類別「其他」，沖銷原銷貨單（金額不超過應退金額）；銷貨單上也有「登錄退款」。</td></tr>
+  <tr><td>供應商退錢給我</td><td>入帳、類別「其他」，沖銷原進貨單；進貨單上有「登錄供應商退款」。</td></tr>
+</table>
+<div class="tip"><b>應收／應付帳款</b>頁會依帳齡列出還沒收、還沒付的單，點單號可直接打開。</div>
+</section>
+
+<!-- ============================================================ 7 -->
+<section class="ch" id="c7">
+<h2>8. 費用支出　<span class="where">財務 → 費用支出</span></h2>
+<ol class="steps">
+  <li>第一次使用先到 <span class="where">主檔 → 費用類別</span> 確認類別（房租、水電、瓦斯…）。</li>
+  <li>按「＋ 新增費用」，填日期、類別、金額、說明。</li>
+  <li>跟烘焙有關的費用（瓦斯、烘豆機電費、保養…）把「攤入烘焙成本」選「是」，報表的「加工成本」會算出每月每 kg 加工成本。</li>
+  <li>存檔後費用為「未付」。實際付款時按「登錄付款」，或到銀行收支出帳沖銷這筆費用。</li>
+</ol>
+<p>「財務 → 費用分析」可依類別、月份看費用分布。</p>
+</section>
+
+<!-- ============================================================ 8 -->
+<section class="ch" id="c8">
+<h2>9. 退貨／折讓　<span class="where">交易 → 退貨／折讓</span></h2>
+<table class="doc">
+  <tr><th>類型</th><th>用在</th><th>庫存</th></tr>
+  <tr><td>銷貨退回</td><td>客戶退回商品</td><td>可選「回補」：熟豆依原出貨批次<span class="up">加回</span>；已開封或報廢就選「不回補」。包材不回補。</td></tr>
+  <tr><td>銷貨折讓</td><td>只減少金額（例：品質補償）</td><td>不動庫存</td></tr>
+  <tr><td>進貨退出</td><td>退貨給供應商</td><td>以入庫成本<span class="down">扣庫存</span></td></tr>
+</table>
+<ol class="steps">
+  <li>打開原銷貨單按「退貨／折讓」，或打開原進貨單按「進貨退出」（也可在退貨頁按「＋ 新增退貨／折讓」選原單）。</li>
+  <li>選要退的明細與數量；金額預設 = 數量 × 原單價，可修改。</li>
+  <li>存檔後，原單的應收（應付）會扣掉退貨金額，收付款狀態重算。</li>
+  <li>客戶已經付清的部分會變成「應退客戶」，請到銀行收支出帳退款（第 7 章）。</li>
+</ol>
+<div class="warn">有退貨／折讓的銷貨單不能修改或刪除；要改請先刪除退貨單。</div>
+</section>
+
+<!-- ============================================================ 9 -->
+<section class="ch" id="c9">
+<h2>10. 訂閱　<span class="where">交易 → 訂閱</span></h2>
+<ol class="steps">
+  <li>按「＋ 新增訂閱」：選客戶、產品、研磨、每期數量、單價、頻率（每週／雙週／每月）、下次出貨日、開始日期，以及通路與付款方式。</li>
+  <li>出貨前到「待出貨」清單，設定出貨日，列出到期的訂閱。</li>
+  <li>勾選要出貨的，按「產生勾選的銷貨單」：自動開銷貨單、扣熟豆與包材，下次出貨日自動往後推一期。</li>
+  <li>庫存不足會列出不足項目，確認後仍可產生。</li>
+  <li>要停止就把狀態改成「暫停」或「取消」（已出貨過的訂閱不能刪除）。</li>
+</ol>
+</section>
+
+<!-- ============================================================ 10 -->
+<section class="ch" id="c10">
+<h2>11. 庫存查詢與盤點</h2>
+<h3>庫存查詢　<span class="where">庫存 → 生豆／熟豆／包材庫存查詢</span></h3>
+<figure class="shot">
+  <div class="bar"><span class="dots">●●●</span>生豆庫存查詢</div>
+  <div class="body"><div class="main">
+    <div class="m-card"><table class="m-tbl"><tr><th>品項／批號</th><th class="n">期初</th><th class="n">入庫</th><th class="n">出庫</th><th class="n">期末</th><th class="n">成本</th></tr>
+      <tr><td>▾ <b>衣索比亞 耶加雪菲 G1</b>（2 批）<span class="co">1</span></td><td class="n">5.00</td><td class="n up">+30.00</td><td class="n down">−10.00</td><td class="n">25.00</td><td class="n">12,750</td></tr>
+      <tr><td>　L20261128-01 <span class="co">2</span></td><td class="n">0.00</td><td class="n up">+30.00</td><td class="n down">−5.00</td><td class="n">25.00</td><td class="n">12,750</td></tr>
+      <tr><td>　L20261020-01</td><td class="n">5.00</td><td class="n"></td><td class="n down">−5.00</td><td class="n">0.00</td><td class="n">0</td></tr></table></div>
+  </div></div>
+</figure>
+<ol class="steps">
+  <li><span class="co">1</span> 選日期區間查詢，每個品項一列，點一下展開各批號。</li>
+  <li><span class="co">2</span> 點批號（或包材）可看每一筆異動明細：進貨、烘焙、銷貨、盤點…</li>
+</ol>
+<p>低於安全庫存的生豆／包材會標示補貨提醒；熟豆距賞味期限 7 天內會提醒出清。「報表 → 庫存現況」可一頁看全部。</p>
+
+<h3>盤點與試喝／樣品／報廢　<span class="where">庫存 → 盤點／調整</span></h3>
+<ol class="steps">
+  <li>月底盤點：按「＋ 盤點」，選品項類型（生豆／熟豆／包材）與盤點日。</li>
+  <li>系統列出帳面數量（盤點日當天結束的庫存），只要在有實際點過的品項填「實際數量」，差異自動算出並調整庫存。</li>
+  <li>試喝、送樣品、報廢：按「＋ 試喝／樣品／報廢」，選品項、填數量與原因，直接<span class="down">扣庫存</span>。</li>
+</ol>
+</section>
+
+<!-- ============================================================ 11 -->
+<section class="ch" id="c11">
+<h2>12. 銀行對帳　<span class="where">財務 → 銀行對帳</span></h2>
+<ol class="steps">
+  <li>選帳戶。第一次使用先按「期初設定」，設定對帳起點（某天的存摺餘額）；系統會逐日檢查存摺餘額是否連續。</li>
+  <li>從網銀下載對帳單 CSV，按「⬆ 匯入對帳單 CSV」。第一次匯入要設定欄位對應（日期、存入、提出、餘額…），之後會記住。重複的明細會自動略過。</li>
+  <li>沒有 CSV 就按「＋ 手動輸入明細」，照存摺登打。</li>
+  <li>系統會自動找出金額、日期相符的建議配對，確認後按「確認 N 筆建議配對」。</li>
+  <li>沒配到的可手動「配對」；對帳單有、系統沒有的（例：利息、手續費），可以直接建立收支。</li>
+</ol>
+</section>
+
+<!-- ============================================================ 12 -->
+<section class="ch" id="c12">
+<h2>13. 報表　<span class="where">報表</span></h2>
+<table class="doc">
+  <tr><th>報表</th><th>看什麼</th></tr>
+  <tr><td>毛利分析</td><td>依產品／客戶／通路／熟豆品項／月份分組：營收、退貨折讓、成本（熟豆＋包材）、毛利，以及扣掉加工成本後的調整後毛利。</td></tr>
+  <tr><td>損益概要</td><td>依月／季／年看營收、成本、費用與損益。</td></tr>
+  <tr><td>加工成本</td><td>「攤入烘焙」的費用 ÷ 當月烘焙產出 kg = 每 kg 加工成本。</td></tr>
+  <tr><td>失重率分析</td><td>依生豆或熟豆品項看平均失重率與逐月變化。</td></tr>
+  <tr><td>批號追溯</td><td>選生豆批號或熟豆批次，往前看從哪張進貨單來，往後看烘成哪些批次、賣給哪些客戶。</td></tr>
+  <tr><td>庫存現況</td><td>目前所有生豆、熟豆、包材的庫存與金額。</td></tr>
+</table>
+<p>所有報表都可以「⬇ 匯出 Excel」。</p>
+</section>
+
+<!-- ============================================================ 13 -->
+<section class="ch" id="c13">
+<h2>14. 系統：使用者、日誌、匯入備份</h2>
+<h3>操作日誌　<span class="where">系統 → 操作日誌</span></h3>
+<p>每一次新增、修改、刪除都會自動記錄是誰、什麼時候、改了什麼。可依日期、功能、動作、使用者篩選，點一列可看修改前後的差異。</p>
+<h3>匯入／備份　<span class="where">系統 → 匯入／備份</span></h3>
+<ol class="steps">
+  <li>批次建立主檔：選資料類型，按「⬇ 下載範本（含目前資料）」，在 Excel 填好後按「⬆ 選擇 Excel／CSV 匯入」。系統會先檢查，有錯會列出第幾列、什麼錯誤。</li>
+  <li>備份：管理者可按「⬇ 下載全部資料備份」，下載一份包含所有資料表的 Excel，建議每月存一份。</li>
+</ol>
+<h3>使用手冊　<span class="where">系統 → 使用手冊</span></h3>
+<p>就是這份手冊。按「⬇ 下載手冊」存成單一 HTML 檔，沒有網路也能用瀏覽器打開；按「🖨 列印／另存 PDF」可印成紙本。</p>
+</section>
+
+<!-- ============================================================ 14 -->
+<section class="ch" id="c14">
+<h2>15. 每日／每月工作清單</h2>
+<h3>每天</h3>
+<ol class="steps">
+  <li>收到生豆、包材 → 開進貨單。</li>
+  <li>烘完豆 → 開烘焙批次（投入 kg、產出 kg）。</li>
+  <li>出貨或門市賣出 → 開銷貨單（訂閱從待出貨清單產生）。</li>
+  <li>收到錢、付出錢 → 銀行收支入帳／出帳並沖帳。</li>
+  <li>試喝、送樣品、報廢 → 盤點／調整。</li>
+</ol>
+<h3>每月</h3>
+<ol class="steps">
+  <li>月底盤點生豆、熟豆、包材。</li>
+  <li>登錄當月費用並付款沖帳。</li>
+  <li>匯入網銀對帳單完成銀行對帳。</li>
+  <li>補登發票、查看應收／應付帳款。</li>
+  <li>看毛利分析、損益概要、失重率分析。</li>
+  <li>下載全部資料備份。</li>
+</ol>
+</section>
+
+<!-- ============================================================ 15 -->
+<section class="ch" id="c15">
+<h2>16. 常見問題</h2>
+<table class="doc">
+  <tr><th>問題</th><th>原因與處理</th></tr>
+  <tr><td>進貨單打開只能看、不能改</td><td>批號已被烘焙／盤點／退出使用，或已有付款紀錄。要改付款請先到銀行收支刪除該筆沖帳；退貨請用「進貨退出」。</td></tr>
+  <tr><td>烘焙批次不能改</td><td>產出的熟豆已經賣出。可在銷貨單調整，或用盤點／調整修正庫存。</td></tr>
+  <tr><td>銷貨單刪不掉</td><td>已有收款沖帳、退貨單或未作廢發票，請先刪除它們。</td></tr>
+  <tr><td>主檔資料刪不掉</td><td>已被單據使用過，請改為「停用」，之後就不會出現在下拉選單。</td></tr>
+  <tr><td>下拉選單找不到某個品項</td><td>可能被停用了（到主檔把狀態改回啟用），或還沒建立（直接按旁邊的「＋新增」）。</td></tr>
+  <tr><td>熟豆庫存變負數</td><td>銷貨時熟豆不足仍存檔。補登烘焙批次後，把那張銷貨單重新存檔一次。</td></tr>
+  <tr><td>現金收款也要記嗎？</td><td>要。現金、LINE Pay、刷卡都在銀行收支入帳到對應帳戶並沖帳，銷貨單才會顯示已收清。</td></tr>
+  <tr><td>期初庫存沒出現在查詢的「期初」欄</td><td>期初日期要早於查詢起日，請填開帳日的前一天。</td></tr>
+  <tr><td>員工登不進來</td><td>除了「系統 → 使用者」新增之外，也要在 Cloudflare Access 加入該 email。</td></tr>
+  <tr><td>畫面沒出現新功能</td><td>按 Ctrl＋F5（Mac：⌘＋Shift＋R）強制重新整理。</td></tr>
+</table>
+</section>
+
+<footer>咖啡烘豆進銷存　圖解使用手冊｜畫面為示意圖，實際欄位以系統為準。</footer>
+</div>
+</body>
+</html>

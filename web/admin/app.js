@@ -2569,6 +2569,31 @@ async function pageShop() {
   };
 }
 
+// ---------------------------------------------------------------- 使用手冊（web/admin/manual.html，單一檔案可離線閱讀）
+const MANUAL_FILE = '咖啡烘豆進銷存_圖解使用手冊.html';
+function pageManual() {
+  $('#main').innerHTML = `
+    <h2>使用手冊</h2>
+    <div class="manual-bar">
+      <span class="hint" style="flex:1">圖解操作步驟。下載後是單一 HTML 檔，沒有網路也能用瀏覽器打開。</span>
+      <button id="mPrint" type="button">🖨 列印／另存 PDF</button>
+      <button id="mDown" type="button" class="primary">⬇ 下載手冊（離線閱讀）</button>
+    </div>
+    <iframe id="manualFrame" class="manual-frame" src="manual.html?v=10" title="使用手冊"></iframe>`;
+  $('#mPrint').onclick = () => $('#manualFrame').contentWindow.print();
+  $('#mDown').onclick = async () => {
+    try {
+      const res = await fetch('manual.html?v=10', { cache: 'no-store' });
+      if (!res.ok) throw new Error(`下載失敗（${res.status}）`);
+      const url = URL.createObjectURL(new Blob([await res.text()], { type: 'text/html;charset=utf-8' }));
+      const a = Object.assign(document.createElement('a'), { href: url, download: MANUAL_FILE });
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      toast('已下載使用手冊');
+    } catch (e) { fail(e); }
+  };
+}
+
 // ---------------------------------------------------------------- Phase 5 共用：權限、Excel
 let ME = null; // /api/me：email、role、read、write、modules
 const ROUTE_RES = {
@@ -3493,6 +3518,7 @@ const ROUTES = {
   audit: pageAudit,
   data: pageData,
   shop: pageShop,
+  manual: pageManual,
   ...Object.fromEntries(Object.keys(MASTERS).map((k) => [k, () => pageMaster(k)])),
 };
 
