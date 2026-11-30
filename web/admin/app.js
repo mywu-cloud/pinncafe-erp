@@ -174,6 +174,35 @@ const bankCodeOpts = (codes, sel) => `<option value="">（請選擇）</option>`
   return rows.length ? `<optgroup label="${cat}">${rows.map((c) => `<option value="${c.code}" data-name="${esc(c.name)}" ${c.code === sel ? 'selected' : ''}>${c.code} ${esc(c.name)}</option>`).join('')}</optgroup>` : '';
 }).join('');
 
+// ---------------------------------------------------------------- 單據內快速新增主檔
+// 表單是單一 modal、不能再開第二層：在 anchor 後面插入小面板。欄位不帶 name，不會跟著主表單送出
+function quickPanel(box, anchor, title, fields, onSave) {
+  $('.quick', box)?.remove();
+  const ctl = ([k, , type = 'text', o = {}]) => (type === 'enum'
+    ? `<select data-q="${k}">${o.noBlank ? '' : '<option value=""></option>'}${o.values.map((v) => `<option ${v === o.value ? 'selected' : ''}>${esc(v)}</option>`).join('')}</select>`
+    : `<input data-q="${k}" ${type === 'number' ? 'type="number" step="any" min="0"' : ''} value="${esc(o.value)}" ${o.placeholder ? `placeholder="${esc(o.placeholder)}"` : ''}>`);
+  anchor.insertAdjacentHTML('afterend', `<div class="quick"><div class="quick-title">${esc(title)}</div>
+    <div class="form-grid">${fields.map((fd) => `<label class="${fd[3]?.full ? 'full' : ''}">${fd[1]}${fd[3]?.required ? ' *' : ''}${ctl(fd)}</label>`).join('')}</div>
+    <div class="form-actions"><span class="spacer"></span><button type="button" data-qcancel>取消</button><button type="button" class="primary" data-qsave>建立並選取</button></div></div>`);
+  const panel = anchor.nextElementSibling;
+  const save = async () => {
+    const v = Object.fromEntries($$('[data-q]', panel).map((el) => [el.dataset.q, el.value.trim()]));
+    const miss = fields.find(([k, , , o = {}]) => o.required && !v[k]);
+    if (miss) { toast(`請填寫「${miss[1]}」`, true); $(`[data-q=${miss[0]}]`, panel).focus(); return; }
+    const btn = $('[data-qsave]', panel);
+    btn.disabled = true;
+    try { await onSave(v); panel.remove(); } catch (e) { fail(e); btn.disabled = false; }
+  };
+  $('[data-qsave]', panel).onclick = save;
+  $('[data-qcancel]', panel).onclick = () => panel.remove();
+  panel.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); save(); } }); // 不要觸發主表單送出
+  $('[data-q]', panel)?.focus();
+  return panel;
+}
+const weightLabel = (g) => (g >= 1000 && g % 1000 === 0 ? `${g / 1000}kg` : `${g}g`);
+/** 包裝規格字串 "250,1000" → [250, 1000] */
+const parseSpecs = (txt) => [...new Set(String(txt || '').split(/[,，、\s]+/).map((x) => Math.round(Number(x))).filter((n) => n > 0))];
+
 // ---------------------------------------------------------------- 主檔頁
 async function pageMaster(key) {
   const m = MASTERS[key];
@@ -183,6 +212,7 @@ async function pageMaster(key) {
       <label>搜尋<input id="q" placeholder="關鍵字"></label>
       <label>狀態<select id="active"><option value="1">啟用中</option><option value="">全部</option><option value="0">已停用</option></select></label>
       <button id="search">查詢</button><span class="spacer"></span>
+      ${key === 'roasted-beans' || key === 'products' ? '<button id="wizard">從生豆批次建立</button>' : ''}
       <button id="add" class="primary">＋ 新增${m.title}</button>
     </div>
     <div class="card"><div class="table-wrap" id="list"></div></div>`;
@@ -202,6 +232,7 @@ async function pageMaster(key) {
   $('#q').onkeydown = (e) => e.key === 'Enter' && load();
   $('#active').onchange = load;
   $('#add').onclick = () => masterForm(key, null, load);
+  if ($('#wizard')) $('#wizard').onclick = () => itemWizard(load);
   load();
 }
 
@@ -338,6 +369,107 @@ async function masterForm(key, id, reload) {
   } catch (e) { fail(e); }
 }
 
+// ---------------------------------------------------------------- 從生豆批次建立熟豆品項＋產品
+async function itemWizard(reload) {
+  try {
+    const [beans, rbeans, prods, stock] = await Promise.all([
+      lookup('green-beans', true), lookup('roasted-beans', true), lookup('products', true), api('/inventory/green-beans' + qs({ show_empty: 1 })),
+    ]);
+    const stockKg = new Map(stock.data.map((b) => [b.bean_id, b.closing_qty]));
+    const rbNames = new Set(rbeans.map((r) => r.name.trim()));
+    const pdNames = new Set(prods.map((p) => p.name.trim()));
+    const list = beans.filter((b) => b.is_active).sort((a, b) => (stockKg.get(b.bean_id) || 0) - (stockKg.get(a.bean_id) || 0));
+    const specRow = (sp = {}) => `<tr><td><input data-s="g" type="number" step="1" min="1" value="${esc(sp.g)}" class="num" style="width:90px"></td>
+      <td><input data-s="retail" type="number" step="any" min="0" value="${esc(sp.retail)}" class="num" style="width:100px"></td>
+      <td><input data-s="wholesale" type="number" step="any" min="0" value="${esc(sp.wholesale)}" class="num" style="width:100px"></td>
+      <td><button type="button" class="link" data-del>刪除</button></td></tr>`;
+
+    const box = openModal(`
+      <h2>從生豆批次建立熟豆品項＋產品</h2>
+      <p class="hint">勾選生豆、設定烘焙度與包裝規格，按「產生預覽」後可逐筆修改名稱與售價，再一次建立。熟豆品項名稱已存在會沿用（不重複建立），同名產品會略過。</p>
+      ${list.length ? '' : '<div class="notice">還沒有任何啟用中的生豆品項，請先建立進貨單或生豆主檔。</div>'}
+      <div class="section-title">1. 選擇生豆 <label class="inline" style="font-weight:400"><input type="checkbox" id="all"> 全選</label></div>
+      <div class="table-wrap" style="max-height:260px;overflow-y:auto"><table class="items"><thead><tr><th></th><th>生豆品名</th><th>國家／處理法</th><th class="num">目前庫存 kg</th><th>熟豆品項</th></tr></thead><tbody id="beans">
+        ${list.map((b) => { const has = rbNames.has(b.name.trim()); const q = stockKg.get(b.bean_id) || 0; return `<tr>
+          <td><input type="checkbox" data-bean="${b.bean_id}" ${!has && q > 0 ? 'checked' : ''}></td><td>${esc(b.name)}</td>
+          <td>${esc([b.country, b.process].filter(Boolean).join('／'))}</td><td class="num">${q ? kg(q) : ''}</td>
+          <td>${has ? '<span class="tag">已有同名</span>' : ''}</td></tr>`; }).join('')}
+      </tbody></table></div>
+      <div class="section-title">2. 共同設定</div>
+      <div class="form-grid">
+        <label>烘焙度<select id="lvl"><option value=""></option>${plainOpts(ROAST)}</select></label>
+        <label>熟豆名稱加上烘焙度<select id="addLvl"><option value="0">否（例：耶加雪菲）</option><option value="1">是（例：耶加雪菲 淺焙）</option></select></label>
+        <label>賞味期（天）<input id="life" type="number" step="1" min="0"></label>
+        <label>產品類別<select id="cat">${plainOpts(['單品豆', '綜合豆', '濾掛', '禮盒', '其他'], '單品豆')}</select></label>
+      </div>
+      <div class="section-title">3. 包裝規格（每個生豆各建一個產品） <button type="button" id="addSpec">＋ 新增規格</button></div>
+      <div class="table-wrap"><table class="items" style="width:auto"><thead><tr><th>每包淨重 g</th><th>預設零售價</th><th>預設批發價</th><th></th></tr></thead>
+        <tbody id="specs">${specRow({ g: 250 })}${specRow({ g: 1000 })}</tbody></table></div>
+      <p class="hint">不需要產品的話把規格全部刪除，只建立熟豆品項。</p>
+      <div class="form-actions"><button type="button" id="preview">產生預覽</button><span class="spacer"></span></div>
+      <div id="pv"></div>
+      <div class="form-actions"><span class="spacer"></span><button type="button" id="cancel">取消</button><button type="button" class="primary" id="go" disabled>建立</button></div>`, true);
+
+    $('#cancel', box).onclick = closeModal;
+    $('#all', box).onchange = (e) => $$('#beans [data-bean]', box).forEach((c) => { c.checked = e.target.checked; });
+    $('#addSpec', box).onclick = () => $('#specs', box).insertAdjacentHTML('beforeend', specRow());
+    $('#specs', box).onclick = (e) => e.target.matches('[data-del]') && e.target.closest('tr').remove();
+
+    $('#preview', box).onclick = () => {
+      const picked = $$('#beans [data-bean]:checked', box).map((c) => beans.find((b) => b.bean_id === Number(c.dataset.bean)));
+      if (!picked.length) { toast('請至少勾選一個生豆', true); return; }
+      const specs = $$('#specs tr', box).map((tr) => ({ g: Math.round(Number($('[data-s=g]', tr).value)), retail: $('[data-s=retail]', tr).value, wholesale: $('[data-s=wholesale]', tr).value }))
+        .filter((sp, i, a) => sp.g > 0 && a.findIndex((x) => x.g === sp.g) === i);
+      const lvl = $('#lvl', box).value;
+      const rbName = (b) => b.name.trim() + ($('#addLvl', box).value === '1' && lvl ? ' ' + lvl : '');
+      $('#pv', box).innerHTML = `<div class="section-title">4. 預覽（名稱、售價可直接修改）</div>
+        <div class="table-wrap"><table class="items"><thead><tr><th style="min-width:260px">熟豆品項／產品名稱</th><th class="num">每包 g</th><th>零售價</th><th>批發價</th><th></th></tr></thead>
+        ${picked.map((b) => { const rn = rbName(b); return `<tbody data-item>
+          <tr><td><input data-rb value="${esc(rn)}" style="width:100%;font-weight:600"></td><td></td><td></td><td></td>
+            <td>${rbNames.has(rn) ? '<span class="tag">沿用既有熟豆品項</span>' : '<span class="tag up">新熟豆品項</span>'}</td></tr>
+          ${specs.map((sp) => { const pn = `${rn} ${weightLabel(sp.g)}`; return `<tr class="sub" data-g="${sp.g}">
+            <td><input data-pn data-auto="1" value="${esc(pn)}" style="width:100%"></td><td class="num">${sp.g}</td>
+            <td><input data-retail type="number" step="any" min="0" value="${esc(sp.retail)}" class="num" style="width:100px"></td>
+            <td><input data-wholesale type="number" step="any" min="0" value="${esc(sp.wholesale)}" class="num" style="width:100px"></td>
+            <td>${pdNames.has(pn) ? '<span class="tag warn">同名產品已存在，會略過</span>' : ''}</td></tr>`; }).join('')}
+        </tbody>`; }).join('')}</table></div>`;
+      $('#go', box).disabled = false;
+    };
+    // 改熟豆品項名稱時，沒手動改過的產品名稱跟著變
+    $('#pv', box).addEventListener('input', (e) => {
+      if (e.target.matches('[data-pn]')) e.target.dataset.auto = '0';
+      if (e.target.matches('[data-rb]')) {
+        $$('[data-pn]', e.target.closest('tbody')).forEach((inp) => {
+          if (inp.dataset.auto === '1') inp.value = `${e.target.value.trim()} ${weightLabel(Number(inp.closest('tr').dataset.g))}`;
+        });
+      }
+    });
+
+    $('#go', box).onclick = async () => {
+      const lvl = $('#lvl', box).value || null;
+      const life = $('#life', box).value || null;
+      const cat = $('#cat', box).value;
+      const items = $$('#pv tbody[data-item]', box).map((tb) => ({
+        roasted_name: $('[data-rb]', tb).value, roast_level: lvl, shelf_life_days: life,
+        products: $$('tr[data-g]', tb).map((tr) => ({
+          name: $('[data-pn]', tr).value, net_weight_g: Number(tr.dataset.g), category: cat,
+          retail_price: $('[data-retail]', tr).value, wholesale_price: $('[data-wholesale]', tr).value,
+        })),
+      }));
+      $('#go', box).disabled = true;
+      try {
+        const { data } = await api('/item-wizard', { method: 'POST', body: { items } });
+        delete cache['roasted-beans']; delete cache.products;
+        closeModal();
+        toast(`已建立熟豆品項 ${data.created_roasted.length} 個、產品 ${data.created_products.length} 個`
+          + (data.reused_roasted.length ? `；沿用既有熟豆品項 ${data.reused_roasted.length} 個` : '')
+          + (data.skipped_products.length ? `；同名產品 ${data.skipped_products.length} 個已存在，略過` : ''));
+        reload();
+      } catch (err) { fail(err); $('#go', box).disabled = false; }
+    };
+  } catch (e) { fail(e); }
+}
+
 // ---------------------------------------------------------------- 進貨單
 async function pagePurchases() {
   const suppliers = await lookup('suppliers', true);
@@ -380,12 +512,15 @@ async function purchaseForm(id, reload) {
     const locked = !!p.locked || (id && p.payment_status !== '未付');
     const dis = locked ? 'disabled' : '';
 
+    const beanOpts = (sel) => options(beans, 'bean_id', sel, { blank: '選擇生豆' });
+    const packOpts = (sel) => options(packs, 'packaging_id', sel, { blank: '選擇包材', label: (r) => `${r.name}（${r.unit}）` });
     const itemRow = (it = { item_type: '生豆' }) => `<tr>
       <td><select data-k="item_type" ${dis}><option ${it.item_type === '生豆' ? 'selected' : ''}>生豆</option><option ${it.item_type === '包材' ? 'selected' : ''}>包材</option></select></td>
-      <td>
-        <select data-k="bean_id" ${dis} ${it.item_type === '包材' ? 'hidden' : ''}>${options(beans, 'bean_id', it.bean_id, { blank: '選擇生豆' })}</select>
-        <select data-k="packaging_id" ${dis} ${it.item_type === '包材' ? '' : 'hidden'}>${options(packs, 'packaging_id', it.packaging_id, { blank: '選擇包材', label: (r) => `${r.name}（${r.unit}）` })}</select>
-      </td>
+      <td><span class="inline">
+        <select data-k="bean_id" ${dis} ${it.item_type === '包材' ? 'hidden' : ''}>${beanOpts(it.bean_id)}</select>
+        <select data-k="packaging_id" ${dis} ${it.item_type === '包材' ? '' : 'hidden'}>${packOpts(it.packaging_id)}</select>
+        ${locked ? '' : '<button type="button" class="link" data-quick title="主檔還沒有這個品項時，直接在這裡建立">＋新增</button>'}
+      </span></td>
       <td><input data-k="lot_no" ${dis} value="${esc(it.lot_no)}" placeholder="自動產生" ${it.item_type === '包材' ? 'hidden' : ''}></td>
       <td><input data-k="qty" ${dis} type="number" step="any" min="0" value="${esc(it.qty)}" class="num"></td>
       <td><input data-k="unit_price" ${dis} type="number" step="any" min="0" value="${esc(it.unit_price)}" class="num"></td>
@@ -407,10 +542,10 @@ async function purchaseForm(id, reload) {
           <label class="full">備註<input name="note" value="${esc(p.note)}" ${dis}></label>
         </div>
         <div class="section-title">明細 ${locked ? '' : '<button type="button" id="addItem">＋ 新增一筆</button>'}</div>
-        <div class="table-wrap"><table class="items"><thead><tr><th style="width:80px">類型</th><th style="min-width:200px">品項</th><th style="width:140px">生豆批號</th>
+        <div class="table-wrap" id="itemsWrap"><table class="items"><thead><tr><th style="width:80px">類型</th><th style="min-width:250px">品項</th><th style="width:140px">生豆批號</th>
           <th style="width:90px">數量</th><th style="width:90px">單價</th><th class="num">小計</th><th class="num">攤提</th><th class="num">入庫成本/單位</th><th style="width:90px">存放位置</th><th></th></tr></thead>
           <tbody id="items">${p.items.map(itemRow).join('')}</tbody></table></div>
-        <p class="hint">生豆數量單位為 kg。運費＋稅額只攤給生豆（依 kg 比例），包材維持原單價。批號留空會自動產生。</p>
+        <p class="hint">生豆數量單位為 kg。運費＋稅額只攤給生豆（依 kg 比例），包材維持原單價。批號留空會自動產生。下拉選單沒有的生豆／包材，按「＋新增」直接建立，之後烘焙、配方、期初、盤點都能直接選。</p>
         <div class="totals">
           <div><span>明細小計</span><span id="tItems"></span></div>
           <div><span>運費／報關費</span><input name="shipping_fee" type="number" step="any" min="0" value="${esc(p.shipping_fee)}" style="width:110px;text-align:right" ${dis}></div>
@@ -477,8 +612,32 @@ async function purchaseForm(id, reload) {
       }
       recalc();
     });
+    // 進貨時直接建立生豆／包材主檔，建立後所有明細列的下拉選單一起更新
+    const quickItem = (tr) => {
+      const isPack = $('[data-k=item_type]', tr).value === '包材';
+      const fields = isPack
+        ? [['name', '包材名稱', 'text', { required: true, full: true, placeholder: '例：250g 單向閥夾鏈袋' }], ['unit', '單位', 'text', { value: '個' }], ['unit_cost', '參考單價', 'number']]
+        : [['name', '生豆品名', 'text', { required: true, full: true, placeholder: '例：衣索比亞 耶加雪菲 G1' }], ['country', '國家'], ['region', '產區'],
+          ['process', '處理法', 'enum', { values: ['水洗', '日曬', '蜜處理', '厭氧', '其他'] }]];
+      quickPanel(box, $('#itemsWrap', box), isPack ? '新增包材（建立後自動選取）' : '新增生豆品項（建立後自動選取，常用供應商＝本單供應商）', fields, async (v) => {
+        if (isPack) {
+          const { data } = await api('/packaging-items', { method: 'POST', body: { ...v, supplier_id: f.supplier_id.value || null } });
+          packs.push(data);
+          $$('#items [data-k=packaging_id]', box).forEach((sel) => { sel.innerHTML = packOpts(sel === $('[data-k=packaging_id]', tr) ? data.packaging_id : Number(sel.value) || null); });
+          const price = $('[data-k=unit_price]', tr);
+          if (data.unit_cost != null && !price.value) price.value = data.unit_cost;
+        } else {
+          const { data } = await api('/green-beans', { method: 'POST', body: { ...v, default_supplier_id: f.supplier_id.value || null } });
+          beans.push(data);
+          $$('#items [data-k=bean_id]', box).forEach((sel) => { sel.innerHTML = beanOpts(sel === $('[data-k=bean_id]', tr) ? data.bean_id : Number(sel.value) || null); });
+        }
+        recalc();
+        toast(`已建立${isPack ? '包材' : '生豆品項'}：${v.name}`);
+      });
+    };
     $('#items', box).addEventListener('click', (e) => {
       if (e.target.matches('[data-del]')) { e.target.closest('tr').remove(); recalc(); }
+      if (e.target.matches('[data-quick]')) quickItem(e.target.closest('tr'));
     });
     f.shipping_fee.oninput = f.tax_amount.oninput = recalc;
     if (!locked) $('#addItem', box).onclick = () => { $('#items', box).insertAdjacentHTML('beforeend', itemRow()); recalc(); };
@@ -671,12 +830,12 @@ async function roastForm(id, reload) {
       <h2>${id ? '烘焙批次 ' + esc(b.batch_no) : '新增烘焙批次'}</h2>
       ${locked ? '<div class="notice">此批次的熟豆已被使用（銷貨出庫），只能檢視，無法修改或刪除。</div>' : ''}
       ${!id && !lots.length ? '<div class="notice">目前沒有任何有庫存的生豆批號，請先建立進貨單。</div>' : ''}
-      ${!id && !rbeans.some((r) => r.is_active) ? '<div class="notice">還沒有熟豆品項，請先到「主檔 → 熟豆品項」新增（例：招牌綜合 中深焙）。</div>' : ''}
+      ${!id && !rbeans.some((r) => r.is_active) ? '<div class="notice" id="noRb">還沒有熟豆品項：選好投入生豆後，按熟豆品項旁的「＋新增」就能直接建立（例：招牌綜合 中深焙）。</div>' : ''}
       <form id="f">
         <div class="form-grid">
           <label>烘焙日期 *<input name="roast_date" type="date" required value="${esc(b.roast_date)}" ${dis}></label>
           <label>批次編號<input name="batch_no" value="${esc(b.batch_no)}" placeholder="自動產生" ${dis}></label>
-          <label>熟豆品項 *<select name="roasted_bean_id" required ${dis}>${options(rbeans, 'roasted_bean_id', b.roasted_bean_id, { blank: '請選擇' })}</select></label>
+          <label>熟豆品項 *<span class="inline"><select name="roasted_bean_id" required ${dis}>${options(rbeans, 'roasted_bean_id', b.roasted_bean_id, { blank: '請選擇' })}</select>${locked ? '' : '<button type="button" class="link" id="quickRb" title="由投入的生豆直接建立熟豆品項">＋新增</button>'}</span></label>
           <label>產出熟豆 kg *<input name="output_kg" type="number" step="any" min="0" required value="${esc(b.output_kg)}" ${dis}></label>
           <label class="full">備註<input name="note" value="${esc(b.note)}" ${dis}></label>
         </div>
@@ -729,6 +888,36 @@ async function roastForm(id, reload) {
     if (!locked) $('#addItem', box).onclick = () => { $('#items', box).insertAdjacentHTML('beforeend', inputRow()); calc(); };
     $('#cancel', box).onclick = closeModal;
     calc();
+
+    // 由投入生豆一鍵建立熟豆品項（單品豆預設帶生豆品名；多支生豆＝綜合豆，自己命名）；可順便建立產品規格
+    if (!locked) $('#quickRb', box).onclick = () => {
+      const names = [...new Set(readItems().map((it) => lots.find((l) => l.lot_id === Number(it.lot_id))?.bean_name).filter(Boolean))];
+      quickPanel(box, $('.form-grid', box), '新增熟豆品項（建立後自動選取）', [
+        ['name', '熟豆品項名稱', 'text', { required: true, full: true, value: names.length === 1 ? names[0] : '', placeholder: names.length > 1 ? '多支生豆＝綜合豆，例：招牌綜合 中深焙' : '例：衣索比亞 耶加雪菲' }],
+        ['roast_level', '烘焙度', 'enum', { values: ROAST }], ['shelf_life_days', '賞味期（天）', 'number'],
+        ['specs', '同時建立產品（每包 g，逗號分隔；留空不建）', 'text', { placeholder: '例：250,1000' }],
+      ], async (v) => {
+        const specs = parseSpecs(v.specs);
+        let rbId;
+        if (specs.length) {
+          const res = await api('/item-wizard', { method: 'POST', body: { items: [{
+            roasted_name: v.name, roast_level: v.roast_level, shelf_life_days: v.shelf_life_days,
+            products: specs.map((g) => ({ name: `${v.name} ${weightLabel(g)}`, net_weight_g: g, category: names.length > 1 ? '綜合豆' : '單品豆' })),
+          }] } });
+          rbeans.splice(0, rbeans.length, ...await lookup('roasted-beans', true));
+          delete cache.products;
+          rbId = rbeans.find((r) => r.name.trim() === v.name)?.roasted_bean_id;
+          toast(`已建立熟豆品項${res.data.created_products.length ? `與 ${res.data.created_products.length} 個產品（售價請到產品主檔補上）` : ''}${res.data.skipped_products.length ? `；同名產品 ${res.data.skipped_products.length} 個已存在，略過` : ''}`);
+        } else {
+          const { data } = await api('/roasted-beans', { method: 'POST', body: { name: v.name, roast_level: v.roast_level, shelf_life_days: v.shelf_life_days } });
+          rbeans.push(data);
+          rbId = data.roasted_bean_id;
+          toast(`已建立熟豆品項：${v.name}`);
+        }
+        f.roasted_bean_id.innerHTML = options(rbeans, 'roasted_bean_id', rbId, { blank: '請選擇' });
+        $('#noRb', box)?.remove();
+      });
+    };
 
     f.onsubmit = async (e) => {
       e.preventDefault();

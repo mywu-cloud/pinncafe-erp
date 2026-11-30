@@ -86,3 +86,6 @@ pre.json { margin: 0; white-space: pre-wrap; word-break: break-all; font-size: 1
   .nav.open { transform: none; box-shadow: 4px 0 20px rgba(0,0,0,.2); }
   .main { padding: 12px; }
 }
+.quick { border: 1px dashed var(--brand); border-radius: 8px; padding: 10px 12px 0; margin: 10px 0; background: #fcfaf7; }
+.quick-title { font-weight: 600; margin-bottom: 8px; }
+td .inline > button.link, label .inline > button.link { flex: none; white-space: nowrap; }

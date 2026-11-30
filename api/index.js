@@ -19,6 +19,7 @@ import { handleReturns } from './transaction/returns.js';
 import { handleSubscriptions } from './transaction/subscriptions.js';
 import { handleCounts } from './inventory/counts.js';
 import { handleRecipes } from './master/recipes.js';
+import { handleItemWizard } from './master/wizard.js';
 import { handleExpenses } from './finance/expenses.js';
 import { handleFinance } from './finance/reports.js';
 import { handleReconcile } from './finance/reconcile.js';
@@ -47,6 +48,7 @@ async function route(request, env, user) {
   if (resource === 'subscriptions') return handleSubscriptions(id, request, env, email);
   if (resource === 'stock-counts') return handleCounts(id, request, env, email);
   if (resource === 'recipes') return handleRecipes(id, request, env);
+  if (resource === 'item-wizard') return handleItemWizard(id, request, env);
   if (resource === 'bank-transactions') return handleBank(id, request, env, email);
   if (resource === 'expenses') return handleExpenses(id, request, env, email);
   if (resource === 'finance') return handleFinance(id, request, env);

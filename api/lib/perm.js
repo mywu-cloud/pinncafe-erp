@@ -8,7 +8,7 @@ export const ROLES = ['管理者', '烘豆師', '門市', '會計'];
 
 /** API 資源 → 模組 */
 export const MODULE_OF = {
-  suppliers: 'products', 'green-beans': 'products', 'roasted-beans': 'products', 'packaging-items': 'products', products: 'products', recipes: 'products',
+  suppliers: 'products', 'green-beans': 'products', 'roasted-beans': 'products', 'packaging-items': 'products', products: 'products', recipes: 'products', 'item-wizard': 'products',
   customers: 'customers',
   purchases: 'purchasing',
   'roast-batches': 'production', 'opening-stock': 'production', 'stock-counts': 'production',
