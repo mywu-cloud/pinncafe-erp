@@ -11,6 +11,8 @@
 //   7. 包材耗用（Phase 4）：產品有配方 → 每包用量 × 數量扣包材庫存（包裝耗用），
 //      成本 = 包材移動平均成本，記在 packaging_cost 並加進 cost_amount；包材不足比照熟豆提醒後可存
 //   8. 有退貨／折讓的銷貨單不可修改或刪除（請先刪除退貨單）；有未作廢發票的銷貨單不可刪除
+//  10. 由訂購單出貨：明細帶 order_item_id（同產品、同客戶、訂單進行中、數量 ≤ 未出貨量）；
+//      刪除銷貨單或改數量 = 訂購單的已出貨量跟著變（已出貨量是即時加總，不另存）
 //   9. 列印（GET /api/sales/print?ids=）：一次取回多張銷貨單的表頭、客戶聯絡資料、明細與商店資料；
 //      給客戶看的單據，所以不含成本、毛利、批次
 // 修改 = 整張重寫明細與異動，FIFO 重新計算。表頭、明細、異動在同一個 D1 batch（單一交易）。
@@ -72,7 +74,26 @@ async function prepare(db, body, { excludeSaleId = null, keepNo = null } = {}) {
     if (prod.roasted_bean_id && !(prod.net_weight_g > 0)) {
       throw new HttpError(400, `第 ${line} 筆：產品「${prod.name}」已指定熟豆品項但沒有每包淨重，請先到產品主檔補上`);
     }
+    // 由訂購單出貨：檢查訂購明細（同產品、同客戶、訂單進行中、數量 ≤ 未出貨量）
+    let order_item_id = null;
+    if (raw.order_item_id) {
+      order_item_id = toInt(raw.order_item_id, `第 ${line} 筆訂購明細`);
+      const oi = await db.prepare(
+        `SELECT oi.item_id, oi.product_id, oi.qty, o.order_no, o.status, o.customer_id,
+                COALESCE((SELECT SUM(x.qty) FROM sale_items x WHERE x.order_item_id = oi.item_id AND x.sale_id IS NOT ?), 0) AS shipped,
+                EXISTS (SELECT 1 FROM sale_items x WHERE x.order_item_id = oi.item_id AND x.sale_id = ?) AS linked_here
+         FROM order_items oi JOIN orders o ON o.order_id = oi.order_id WHERE oi.item_id = ?`,
+      ).bind(excludeSaleId ?? -1, excludeSaleId ?? -1, order_item_id).first();
+      if (!oi) throw new HttpError(400, `第 ${line} 筆：訂購明細不存在`);
+      if (oi.product_id !== product_id) throw new HttpError(400, `第 ${line} 筆：產品與訂購單 ${oi.order_no} 的明細不同`);
+      if ((oi.customer_id ?? null) !== customer_id) throw new HttpError(400, `第 ${line} 筆：客戶與訂購單 ${oi.order_no} 不同`);
+      if (oi.status !== '進行中' && !oi.linked_here) throw new HttpError(409, `訂購單 ${oi.order_no} 已${oi.status}，不能再出貨`);
+      const used = items.filter((x) => x.order_item_id === order_item_id).reduce((t, x) => t + x.qty, 0);
+      const left = oi.qty - oi.shipped - used;
+      if (qty > left) throw new HttpError(400, `第 ${line} 筆：超過訂購單 ${oi.order_no} 未出貨數量（剩 ${Math.max(0, left)}）`);
+    }
     items.push({
+      order_item_id,
       line_no: line, product_id, product_name: prod.name, grind_size, qty, unit_price,
       amount: round(qty * unit_price),
       roasted_bean_id: prod.roasted_bean_id, roasted_bean_name: prod.roasted_bean_name,
@@ -209,9 +230,9 @@ function itemStatements(db, p, user) {
   const stmts = [];
   for (const it of p.items) {
     stmts.push(db.prepare(
-      `INSERT INTO sale_items (sale_id, line_no, product_id, grind_size, qty, unit_price, amount, deduct_kg, unit_cost, cost_amount, packaging_cost, note)
-       VALUES (${SID}, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-    ).bind(h.sale_no, it.line_no, it.product_id, it.grind_size, it.qty, it.unit_price, it.amount, it.deduct_kg, it.unit_cost, it.cost_amount, it.packaging_cost, it.note));
+      `INSERT INTO sale_items (sale_id, line_no, product_id, grind_size, qty, unit_price, amount, deduct_kg, unit_cost, cost_amount, packaging_cost, note, order_item_id)
+       VALUES (${SID}, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    ).bind(h.sale_no, it.line_no, it.product_id, it.grind_size, it.qty, it.unit_price, it.amount, it.deduct_kg, it.unit_cost, it.cost_amount, it.packaging_cost, it.note, it.order_item_id));
     for (const k of it.packs) {
       stmts.push(db.prepare(
         `INSERT INTO inventory_movements (movement_date, item_type, item_ref_id, movement_type, qty, unit_cost, amount, ref_doc_type, ref_doc_id, ref_item_id, note, created_by)
@@ -252,10 +273,13 @@ async function getSale(db, id) {
   ).bind(id).first();
   if (!header) throw new HttpError(404, '找不到銷貨單');
   const { results: items } = await db.prepare(
-    `SELECT si.*, p.name AS product_name, p.net_weight_g, p.roasted_bean_id, n.name AS roasted_bean_name
+    `SELECT si.*, p.name AS product_name, p.net_weight_g, p.roasted_bean_id, n.name AS roasted_bean_name,
+            o.order_id, o.order_no
      FROM sale_items si
      JOIN products p ON p.product_id = si.product_id
      LEFT JOIN roasted_beans n ON n.roasted_bean_id = p.roasted_bean_id
+     LEFT JOIN order_items oi ON oi.item_id = si.order_item_id
+     LEFT JOIN orders o ON o.order_id = oi.order_id
      WHERE si.sale_id = ? ORDER BY si.line_no`,
   ).bind(id).all();
   const { results: allocs } = await db.prepare(

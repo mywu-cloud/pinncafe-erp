@@ -93,7 +93,7 @@ footer { text-align:center; color:var(--muted); font-size:12px; margin-top:30px;
 
 <header class="cover">
   <h1>☕ 咖啡烘豆進銷存　圖解使用手冊</h1>
-  <p>從第一次設定、進貨、烘焙、銷貨、收付款到報表，照著步驟做就能上手。　版本：2026-11-30</p>
+  <p>從第一次設定、進貨、烘焙、銷貨、收付款到報表，照著步驟做就能上手。　版本：2026-12-09</p>
 </header>
 
 <nav class="toc">
@@ -105,6 +105,7 @@ footer { text-align:center; color:var(--muted); font-size:12px; margin-top:30px;
     <li><a href="#c3">進貨單</a></li>
     <li><a href="#c4">烘焙批次</a></li>
     <li><a href="#c5">銷貨單、列印、發票</a></li>
+    <li><a href="#c16">訂購單與烘焙需求（LINE 接單）</a></li>
     <li><a href="#c6">收款、付款與帳戶</a></li>
     <li><a href="#c7">費用支出</a></li>
     <li><a href="#c8">退貨／折讓</a></li>
@@ -126,7 +127,7 @@ footer { text-align:center; color:var(--muted); font-size:12px; margin-top:30px;
   <span class="b">供應商</span><span class="a">→</span><span class="b">進貨單</span><span class="a">→</span><span class="b">生豆庫存（批號）</span><span class="a">→</span><span class="b">烘焙批次</span><span class="a">→</span><span class="b">熟豆庫存</span>
 </div>
 <div class="flow">
-  <span class="b">熟豆＋包材</span><span class="a">→</span><span class="b">產品</span><span class="a">→</span><span class="b">銷貨單</span><span class="a">→</span><span class="b">應收帳款</span><span class="a">→</span><span class="b">銀行收支（入帳沖帳）</span>
+  <span class="b">熟豆＋包材</span><span class="a">→</span><span class="b">產品</span><span class="a">→</span><span class="b">訂購單（LINE 接單）</span><span class="a">→</span><span class="b">銷貨單</span><span class="a">→</span><span class="b">應收帳款</span><span class="a">→</span><span class="b">銀行收支（入帳沖帳）</span>
 </div>
 <div class="flow">
   <span class="b">進貨單／費用</span><span class="a">→</span><span class="b">應付帳款</span><span class="a">→</span><span class="b">銀行收支（出帳沖帳）</span><span class="a">→</span><span class="b s">銀行對帳</span>
@@ -136,7 +137,7 @@ footer { text-align:center; color:var(--muted); font-size:12px; margin-top:30px;
 <figure class="shot">
   <div class="bar"><span>☕ 咖啡烘豆進銷存</span><span class="co">1</span><span style="flex:1"></span><span style="font-weight:400;font-size:12px">you@example.com（管理者）</span><span class="co">2</span></div>
   <div class="body">
-    <div class="side"><div class="g">交易</div><div class="on">進貨單</div><div>銷貨單</div><div class="g">生產</div><div>烘焙批次</div><div class="g">庫存</div><div>生豆庫存查詢</div><div class="g">…</div><div class="g">系統</div><div>商店資料</div><div>使用手冊</div></div>
+    <div class="side"><div class="g">交易</div><div class="on">進貨單</div><div>訂購單</div><div>銷貨單</div><div class="g">生產</div><div>烘焙需求</div><div>烘焙批次</div><div class="g">庫存</div><div>生豆庫存查詢</div><div class="g">…</div><div class="g">系統</div><div>商店資料</div><div>使用手冊</div></div>
     <div class="main">
       <div class="ttl">進貨單</div>
       <div class="m-row"><div class="m-f">起日<span class="in">2026-11-01</span></div><div class="m-f">迄日<span class="in">2026-11-30</span></div><div class="m-f">供應商<span class="in sel">全部</span></div><span class="m-btn">查詢</span><span class="co">3</span><span style="flex:1"></span><span class="m-btn">⬇ 匯出 Excel</span><span class="co">4</span><span class="m-btn pri">＋ 新增進貨單</span><span class="co">5</span></div>
@@ -157,7 +158,7 @@ footer { text-align:center; color:var(--muted); font-size:12px; margin-top:30px;
   <li><span class="co">6</span> 點列表任一列可檢視、修改或刪除。</li>
 </ol>
 <div class="note"><b>顏色慣例（台灣習慣）：</b><span class="up">紅色 = 增加／入庫／入帳</span>，<span class="down">綠色 = 減少／出庫／出帳</span>。黃底標籤代表需要注意（未付、未收、不足、即將到期）。</div>
-<div class="tip"><b>單號自動產生：</b>進貨單 <code>P日期-流水號</code>、生豆批號 <code>L日期-流水號</code>、烘焙批次 <code>R日期-流水號</code>、銷貨單 <code>S日期-流水號</code>。欄位留空就自動產生，也可以自己填（不能重複）。</div>
+<div class="tip"><b>單號自動產生：</b>進貨單 <code>P日期-流水號</code>、生豆批號 <code>L日期-流水號</code>、烘焙批次 <code>R日期-流水號</code>、訂購單 <code>O日期-流水號</code>、銷貨單 <code>S日期-流水號</code>。欄位留空就自動產生，也可以自己填（不能重複）。</div>
 </section>
 
 <!-- ============================================================ 1 -->
@@ -362,7 +363,7 @@ footer { text-align:center; color:var(--muted); font-size:12px; margin-top:30px;
 </ol>
 <div class="warn"><b>什麼時候進貨單會鎖定？</b>單上的生豆批號已經被用過（烘焙、盤點、樣品、進貨退出…），或已經有付款紀錄。鎖定後只能檢視；要修改請先刪掉付款沖帳，退貨請按「進貨退出」。</div>
 <h3>付款給供應商</h3>
-<p>打開進貨單按「登錄付款」，會自動帶入供應商、金額、要沖銷的單據，詳見第 7 章。</p>
+<p>打開進貨單按「登錄付款」，會自動帶入供應商、金額、要沖銷的單據，詳見第 8 章。</p>
 </section>
 
 <!-- ============================================================ 4 -->
@@ -414,7 +415,7 @@ footer { text-align:center; color:var(--muted); font-size:12px; margin-top:30px;
   <li><span class="co">3</span> 存檔：熟豆依<b>先進先出</b>從最早的烘焙批次<span class="down">扣庫存</span>，有配方的產品同時<span class="down">扣包材</span>，並產生應收帳款。</li>
   <li><span class="co">4</span> 存檔後重新打開這張單，可按「🖨 列印」。</li>
   <li><span class="co">5</span> 發票開好後按「登錄發票」記下發票號碼。</li>
-  <li><span class="co">6</span> 收到錢後按「登錄收款」（見第 7 章）。</li>
+  <li><span class="co">6</span> 收到錢後按「登錄收款」（見第 8 章）。</li>
 </ol>
 <div class="warn"><b>熟豆不足：</b>存檔時會先提醒，確認後仍可存檔（先出貨、晚點補烘焙批次）。補登烘焙批次後，把這張銷貨單打開重新存檔一次，就會重新分配到正確的批次。</div>
 <div class="note"><b>收款狀態不能手動改</b>：一律由收款沖帳決定（未收／部分收款／已收清）。現金、LINE Pay、刷卡也要登錄收款。</div>
@@ -434,9 +435,34 @@ footer { text-align:center; color:var(--muted); font-size:12px; margin-top:30px;
 <p>選客戶（或散客）與日期區間，看他買過哪些產品、數量與金額，方便推薦與回購提醒。</p>
 </section>
 
+<!-- ============================================================ 訂購單 -->
+<section class="ch" id="c16">
+<h2>7. 訂購單與烘焙需求　<span class="where">交易 → 訂購單、生產 → 烘焙需求</span></h2>
+<p>從 LINE 接到訂單時先開<b>訂購單</b>，累積一段時間後看<b>烘焙需求</b>決定要烘哪些豆、各烘多少，烘好再把訂購單<b>轉成銷貨單</b>出貨。訂購單本身<b>不扣庫存、不產生應收</b>，也不能收款。</p>
+<figure class="shot">
+  <div class="bar"><span class="dots">●●●</span>生產 → 烘焙需求</div>
+  <div class="body"><div class="main">
+    <div class="m-card"><table class="m-tbl"><tr><th>熟豆品項</th><th>最早需求日</th><th class="n">訂單需求 kg</th><th class="n">現有熟豆 kg</th><th class="n">待烘 kg</th><th class="n">失重率</th><th class="n">建議投入生豆</th><th></th></tr>
+      <tr><td>▾ 招牌綜合（中深焙）</td><td>2026-12-12</td><td class="n">8.50</td><td class="n">3.20</td><td class="n up">5.30</td><td class="n">16.0%</td><td class="n">6.31</td><td><span class="m-btn">建立烘焙批次</span><span class="co">3</span></td></tr>
+      <tr><td>　O20261209-01　王小明</td><td>2026-12-12</td><td class="n">2.50</td><td colspan="5">招牌綜合 250g × 10</td></tr>
+      <tr><td>▸ 耶加雪菲 水洗（淺焙）</td><td>2026-12-15</td><td class="n">1.00</td><td class="n">4.00</td><td class="n">庫存足夠</td><td class="n">15.0%</td><td class="n"></td><td></td></tr></table></div>
+  </div></div>
+</figure>
+<ol class="steps">
+  <li><span class="co">1</span> <b>接單</b>：交易 → 訂購單 → 「＋ 新增訂購單」。選客戶（LINE 新客人可按客戶旁的「＋新增」直接建立）、需求日期（預計出貨日）、產品、研磨、數量；備註可記 LINE 對話重點。存檔後不會扣任何庫存。</li>
+  <li><span class="co">2</span> <b>看要烘多少</b>：生產 → 烘焙需求。系統把所有「進行中」訂購單還沒出貨的數量，依熟豆品項換算成 kg，扣掉現有熟豆庫存，得出<b>待烘 kg</b>；再用這支熟豆最近 10 批的失重率反推<b>建議投入生豆 kg</b>，並依最近一批的生豆比例列出各生豆需要量與庫存（不夠會標示「不足」）。點品項可展開是哪些訂購單。「需求日截止」可以只看某天以前要出的單。</li>
+  <li><span class="co">3</span> <b>開烘</b>：按「建立烘焙批次」，會帶入熟豆品項、依先進先出選好生豆批號與建議投入 kg。烘完填實際的投入與產出 kg 再存檔。</li>
+  <li><span class="co">4</span> <b>出貨</b>：回到訂購單，勾選同一位客戶的訂購單（可多張合併）按「轉銷貨單」。數量預設為還沒出貨的量，可以改少（部分出貨），不出的明細直接刪除。存檔銷貨單時才扣熟豆、包材並產生應收。</li>
+  <li><span class="co">5</span> <b>進度</b>：訂購單列表顯示「未出貨／部分出貨／已出貨」與「已出／訂購」數量；已過需求日的會標示「已過」。全部出貨完就不再出現在「未完成」清單。</li>
+</ol>
+<div class="note"><b>運費、折扣</b>：在訂購單上填，轉銷貨單時只在這張訂購單<b>第一次出貨</b>時帶入，之後的部分出貨不會重複收。</div>
+<div class="warn"><b>取消與結案</b>：還沒出過貨的訂購單可以「取消」或刪除；已經出過一部分、剩下的不出了，請按「結案」，剩下的數量就不再算進烘焙需求。兩者都可以「重新開啟」。刪除銷貨單時，訂購單的已出貨量會自動退回。</div>
+<div class="note"><b>訂閱</b>：訂閱的「待出貨」現在是產生訂購單（見第 11 章），一樣會算進烘焙需求，烘好後從訂購單轉銷貨單。</div>
+</section>
+
 <!-- ============================================================ 6 -->
 <section class="ch" id="c6">
-<h2>7. 收款、付款與帳戶　<span class="where">財務 → 銀行收支</span></h2>
+<h2>8. 收款、付款與帳戶　<span class="where">財務 → 銀行收支</span></h2>
 <p>所有進出的錢都在「銀行收支」記一筆<span class="up">入帳</span>或<span class="down">出帳</span>，再勾選要「沖銷」的單據，單據的收付款狀態就會自動更新。</p>
 <figure class="shot">
   <div class="bar"><span class="dots">●●●</span>新增入帳</div>
@@ -457,7 +483,7 @@ footer { text-align:center; color:var(--muted); font-size:12px; margin-top:30px;
 <table class="doc">
   <tr><th>情境</th><th>怎麼記</th></tr>
   <tr><td>付供應商貨款</td><td>「＋ 出帳」或在進貨單、應付帳款按「登錄付款」，類別「進貨付款」，沖銷進貨單。選供應商會帶出預設匯款帳戶，可一併填匯費。</td></tr>
-  <tr><td>付房租、水電等費用</td><td>先在「費用支出」登錄費用，再出帳沖銷該筆費用（第 8 章）。</td></tr>
+  <tr><td>付房租、水電等費用</td><td>先在「費用支出」登錄費用，再出帳沖銷該筆費用（第 9 章）。</td></tr>
   <tr><td>現金存進銀行、LINE Pay 撥款</td><td>「⇄ 帳戶互轉」，選轉出、轉入帳戶。互轉不能沖帳。</td></tr>
   <tr><td>LINE Pay／刷卡撥款已扣手續費</td><td>先登錄撥款前的全額入帳並沖銷貨單，再另記一筆類別「手續費」的出帳。</td></tr>
   <tr><td>退錢給客戶</td><td>出帳、類別「其他」，沖銷原銷貨單（金額不超過應退金額）；銷貨單上也有「登錄退款」。</td></tr>
@@ -468,7 +494,7 @@ footer { text-align:center; color:var(--muted); font-size:12px; margin-top:30px;
 
 <!-- ============================================================ 7 -->
 <section class="ch" id="c7">
-<h2>8. 費用支出　<span class="where">財務 → 費用支出</span></h2>
+<h2>9. 費用支出　<span class="where">財務 → 費用支出</span></h2>
 <ol class="steps">
   <li>第一次使用先到 <span class="where">主檔 → 費用類別</span> 確認類別（房租、水電、瓦斯…）。</li>
   <li>按「＋ 新增費用」，填日期、類別、金額、說明。</li>
@@ -480,7 +506,7 @@ footer { text-align:center; color:var(--muted); font-size:12px; margin-top:30px;
 
 <!-- ============================================================ 8 -->
 <section class="ch" id="c8">
-<h2>9. 退貨／折讓　<span class="where">交易 → 退貨／折讓</span></h2>
+<h2>10. 退貨／折讓　<span class="where">交易 → 退貨／折讓</span></h2>
 <table class="doc">
   <tr><th>類型</th><th>用在</th><th>庫存</th></tr>
   <tr><td>銷貨退回</td><td>客戶退回商品</td><td>可選「回補」：熟豆依原出貨批次<span class="up">加回</span>；已開封或報廢就選「不回補」。包材不回補。</td></tr>
@@ -491,26 +517,26 @@ footer { text-align:center; color:var(--muted); font-size:12px; margin-top:30px;
   <li>打開原銷貨單按「退貨／折讓」，或打開原進貨單按「進貨退出」（也可在退貨頁按「＋ 新增退貨／折讓」選原單）。</li>
   <li>選要退的明細與數量；金額預設 = 數量 × 原單價，可修改。</li>
   <li>存檔後，原單的應收（應付）會扣掉退貨金額，收付款狀態重算。</li>
-  <li>客戶已經付清的部分會變成「應退客戶」，請到銀行收支出帳退款（第 7 章）。</li>
+  <li>客戶已經付清的部分會變成「應退客戶」，請到銀行收支出帳退款（第 8 章）。</li>
 </ol>
 <div class="warn">有退貨／折讓的銷貨單不能修改或刪除；要改請先刪除退貨單。</div>
 </section>
 
 <!-- ============================================================ 9 -->
 <section class="ch" id="c9">
-<h2>10. 訂閱　<span class="where">交易 → 訂閱</span></h2>
+<h2>11. 訂閱　<span class="where">交易 → 訂閱</span></h2>
 <ol class="steps">
   <li>按「＋ 新增訂閱」：選客戶、產品、研磨、每期數量、單價、頻率（每週／雙週／每月）、下次出貨日、開始日期，以及通路與付款方式。</li>
-  <li>出貨前到「待出貨」清單，設定出貨日，列出到期的訂閱。</li>
-  <li>勾選要出貨的，按「產生勾選的銷貨單」：自動開銷貨單、扣熟豆與包材，下次出貨日自動往後推一期。</li>
-  <li>庫存不足會列出不足項目，確認後仍可產生。</li>
-  <li>要停止就把狀態改成「暫停」或「取消」（已出貨過的訂閱不能刪除）。</li>
+  <li>到「待出貨」清單設定產生日，列出到期（下次出貨日在這天或之前）的訂閱。</li>
+  <li>勾選後按「產生勾選的訂購單」：每個訂閱產生一張訂購單（需求日 = 應出貨日），下次出貨日自動往後推一期。訂購單不扣庫存，所以不會檢查庫存。</li>
+  <li>產生的訂購單會算進「烘焙需求」；烘好後到「訂購單」勾選轉銷貨單出貨（見第 7 章）。</li>
+  <li>打開訂閱可看到每一期的訂購單與出貨進度。要停止就把狀態改成「暫停」或「取消」（已產生過訂購單的訂閱不能刪除）。</li>
 </ol>
 </section>
 
 <!-- ============================================================ 10 -->
 <section class="ch" id="c10">
-<h2>11. 庫存查詢與盤點</h2>
+<h2>12. 庫存查詢與盤點</h2>
 <h3>庫存查詢　<span class="where">庫存 → 生豆／熟豆／包材庫存查詢</span></h3>
 <figure class="shot">
   <div class="bar"><span class="dots">●●●</span>生豆庫存查詢</div>
@@ -537,7 +563,7 @@ footer { text-align:center; color:var(--muted); font-size:12px; margin-top:30px;
 
 <!-- ============================================================ 11 -->
 <section class="ch" id="c11">
-<h2>12. 銀行對帳　<span class="where">財務 → 銀行對帳</span></h2>
+<h2>13. 銀行對帳　<span class="where">財務 → 銀行對帳</span></h2>
 <ol class="steps">
   <li>選帳戶。第一次使用先按「期初設定」，設定對帳起點（某天的存摺餘額）；系統會逐日檢查存摺餘額是否連續。</li>
   <li>從網銀下載對帳單 CSV，按「⬆ 匯入對帳單 CSV」。第一次匯入要設定欄位對應（日期、存入、提出、餘額…），之後會記住。重複的明細會自動略過。</li>
@@ -549,7 +575,7 @@ footer { text-align:center; color:var(--muted); font-size:12px; margin-top:30px;
 
 <!-- ============================================================ 12 -->
 <section class="ch" id="c12">
-<h2>13. 報表　<span class="where">報表</span></h2>
+<h2>14. 報表　<span class="where">報表</span></h2>
 <table class="doc">
   <tr><th>報表</th><th>看什麼</th></tr>
   <tr><td>毛利分析</td><td>依產品／客戶／通路／熟豆品項／月份分組：營收、退貨折讓、成本（熟豆＋包材）、毛利，以及扣掉加工成本後的調整後毛利。</td></tr>
@@ -564,7 +590,7 @@ footer { text-align:center; color:var(--muted); font-size:12px; margin-top:30px;
 
 <!-- ============================================================ 13 -->
 <section class="ch" id="c13">
-<h2>14. 系統：使用者、日誌、匯入備份</h2>
+<h2>15. 系統：使用者、日誌、匯入備份</h2>
 <h3>操作日誌　<span class="where">系統 → 操作日誌</span></h3>
 <p>每一次新增、修改、刪除都會自動記錄是誰、什麼時候、改了什麼。可依日期、功能、動作、使用者篩選，點一列可看修改前後的差異。</p>
 <h3>匯入／備份　<span class="where">系統 → 匯入／備份</span></h3>
@@ -578,12 +604,14 @@ footer { text-align:center; color:var(--muted); font-size:12px; margin-top:30px;
 
 <!-- ============================================================ 14 -->
 <section class="ch" id="c14">
-<h2>15. 每日／每月工作清單</h2>
+<h2>16. 每日／每月工作清單</h2>
 <h3>每天</h3>
 <ol class="steps">
   <li>收到生豆、包材 → 開進貨單。</li>
   <li>烘完豆 → 開烘焙批次（投入 kg、產出 kg）。</li>
-  <li>出貨或門市賣出 → 開銷貨單（訂閱從待出貨清單產生）。</li>
+  <li>LINE 接到訂單 → 開訂購單（訂閱從待出貨清單產生訂購單）。</li>
+  <li>要烘豆前 → 看「烘焙需求」決定烘哪些、各烘多少，從那裡建立烘焙批次。</li>
+  <li>出貨 → 訂購單勾選「轉銷貨單」；門市現場賣出 → 直接開銷貨單。</li>
   <li>收到錢、付出錢 → 銀行收支入帳／出帳並沖帳。</li>
   <li>試喝、送樣品、報廢 → 盤點／調整。</li>
 </ol>
@@ -600,7 +628,7 @@ footer { text-align:center; color:var(--muted); font-size:12px; margin-top:30px;
 
 <!-- ============================================================ 15 -->
 <section class="ch" id="c15">
-<h2>16. 常見問題</h2>
+<h2>17. 常見問題</h2>
 <table class="doc">
   <tr><th>問題</th><th>原因與處理</th></tr>
   <tr><td>進貨單打開只能看、不能改</td><td>批號已被烘焙／盤點／退出使用，或已有付款紀錄。要改付款請先到銀行收支刪除該筆沖帳；退貨請用「進貨退出」。</td></tr>

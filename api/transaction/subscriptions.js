@@ -1,10 +1,12 @@
 // 訂閱訂單
-//   到了出貨日不會自動開單：「待出貨」清單（next_ship_date ≤ 指定日、進行中、未過結束日）勾選後一次產生銷貨單，
-//   每張銷貨單建立時同時把該訂閱的 next_ship_date 往後推一期（每週 +7 天、雙週 +14 天、每月 +1 個月）
-//   熟豆／包材不足時回傳 shortage，前端確認後帶 allow_shortage 重送
+//   到了出貨日不會自動開單：「待出貨」清單（next_ship_date ≤ 指定日、進行中、未過結束日）勾選後一次產生「訂購單」，
+//   每張訂購單建立時同時把該訂閱的 next_ship_date 往後推一期（每週 +7 天、雙週 +14 天、每月 +1 個月）
+//   訂購單不扣庫存，所以產生時不檢查熟豆／包材；數量會算進烘焙需求，烘好後再由訂購單轉銷貨單出貨
+//   （2026-12 起改走訂購單；之前直接產生的銷貨單仍以 sales.subscription_id 關聯）
 
 import { HttpError, json, readJson, toInt, isDate, nowTW, round, todayTW } from '../lib/http.js';
-import { createSale, CHANNELS, PAY_METHODS } from './sales.js';
+import { CHANNELS, PAY_METHODS } from './sales.js';
+import { createOrder } from './orders.js';
 import { GRIND_SIZES } from '../master/resources.js';
 
 export const FREQUENCIES = ['每週', '雙週', '每月'];
@@ -60,14 +62,25 @@ async function prepare(db, body) {
 const COLS = ['customer_id', 'product_id', 'qty', 'grind_size', 'unit_price', 'shipping_fee', 'frequency', 'next_ship_date', 'start_date', 'end_date', 'status', 'channel', 'payment_method', 'note'];
 
 const LIST_SQL = `SELECT x.*, c.name AS customer_name, p.name AS product_name, p.net_weight_g,
-       (SELECT COUNT(*) FROM sales s WHERE s.subscription_id = x.subscription_id) AS shipped_count,
-       (SELECT MAX(s.sale_date) FROM sales s WHERE s.subscription_id = x.subscription_id) AS last_ship_date
+       (SELECT COUNT(*) FROM orders o WHERE o.subscription_id = x.subscription_id)
+         + (SELECT COUNT(*) FROM sales s WHERE s.subscription_id = x.subscription_id
+              AND NOT EXISTS (SELECT 1 FROM sale_items si JOIN order_items oi ON oi.item_id = si.order_item_id
+                              JOIN orders o ON o.order_id = oi.order_id WHERE si.sale_id = s.sale_id AND o.subscription_id = x.subscription_id)) AS shipped_count,
+       (SELECT MAX(d) FROM (SELECT MAX(o.order_date) AS d FROM orders o WHERE o.subscription_id = x.subscription_id
+                            UNION ALL SELECT MAX(s.sale_date) FROM sales s WHERE s.subscription_id = x.subscription_id)) AS last_ship_date
   FROM subscriptions x JOIN customers c ON c.customer_id = x.customer_id JOIN products p ON p.product_id = x.product_id`;
 
 async function getSub(db, id) {
   const r = await db.prepare(`${LIST_SQL} WHERE x.subscription_id = ?`).bind(id).first();
   if (!r) throw new HttpError(404, '找不到訂閱');
+  const { results: orders } = await db.prepare(
+    `SELECT o.order_id, o.order_no, o.order_date, o.need_date, o.total_amount, o.status,
+            (SELECT SUM(oi.qty) FROM order_items oi WHERE oi.order_id = o.order_id) AS ordered_qty,
+            (SELECT COALESCE(SUM(si.qty), 0) FROM sale_items si JOIN order_items oi ON oi.item_id = si.order_item_id WHERE oi.order_id = o.order_id) AS shipped_qty
+     FROM orders o WHERE o.subscription_id = ? ORDER BY o.order_date DESC, o.order_id DESC`,
+  ).bind(id).all();
   const { results } = await db.prepare('SELECT sale_id, sale_no, sale_date, total_amount, payment_status FROM sales WHERE subscription_id = ? ORDER BY sale_date DESC, sale_id DESC').bind(id).all();
+  r.orders = orders;
   r.sales = results;
   return r;
 }
@@ -90,13 +103,13 @@ export async function handleSubscriptions(id, request, env, user) {
     return json({ date, data: results, total: round(results.reduce((s, r) => s + r.amount, 0)) });
   }
 
-  // ---- 產生銷貨單 ----
+  // ---- 產生訂購單 ----
   if (id === 'generate' && method === 'POST') {
     const body = await readJson(request);
     const date = body.date || todayTW();
-    if (!isDate(date)) throw new HttpError(400, '出貨日期格式錯誤');
+    if (!isDate(date)) throw new HttpError(400, '訂購日期格式錯誤');
     const ids = Array.isArray(body.ids) ? body.ids.map(Number).filter(Boolean) : [];
-    if (!ids.length) throw new HttpError(400, '請勾選要出貨的訂閱');
+    if (!ids.length) throw new HttpError(400, '請勾選要產生訂購單的訂閱');
     const results = [];
     for (const sid of ids) {
       const s = await db.prepare('SELECT * FROM subscriptions WHERE subscription_id = ?').bind(sid).first();
@@ -104,20 +117,18 @@ export async function handleSubscriptions(id, request, env, user) {
       if (s.status !== '進行中') { results.push({ subscription_id: sid, ok: false, error: `訂閱狀態為「${s.status}」` }); continue; }
       const after = nextDate(s.next_ship_date, s.frequency);
       try {
-        const res = await createSale(db, {
-          sale_date: date, customer_id: s.customer_id, channel: s.channel, payment_method: s.payment_method,
+        const o = await createOrder(db, {
+          order_date: date, need_date: s.next_ship_date, customer_id: s.customer_id, channel: s.channel, payment_method: s.payment_method,
           shipping_fee: s.shipping_fee, subscription_id: sid,
           items: [{ product_id: s.product_id, grind_size: s.grind_size, qty: s.qty, unit_price: s.unit_price }],
           note: `訂閱 #${sid}（${s.frequency}，應出貨日 ${s.next_ship_date}）`,
-          allow_shortage: body.allow_shortage === true,
         }, user, [
-          // 同一個 batch：避免銷貨單建好但下次出貨日沒推進（重複出貨）
+          // 同一個 batch：避免訂購單建好但下次出貨日沒推進（重複產生）
           db.prepare('UPDATE subscriptions SET next_ship_date = ?, updated_at = ? WHERE subscription_id = ? AND next_ship_date = ?').bind(after, nowTW(), sid, s.next_ship_date),
         ]);
-        results.push({ subscription_id: sid, ok: true, sale_id: res.data.sale_id, sale_no: res.data.sale_no, next_ship_date: after, shortages: res.shortages });
+        results.push({ subscription_id: sid, ok: true, order_id: o.order_id, order_no: o.order_no, next_ship_date: after });
       } catch (e) {
-        if (e.detail?.code === 'SHORTAGE') results.push({ subscription_id: sid, ok: false, shortage: true, shortages: e.detail.shortages });
-        else results.push({ subscription_id: sid, ok: false, error: e.message });
+        results.push({ subscription_id: sid, ok: false, error: e.message });
       }
     }
     return json({ data: results });
@@ -153,7 +164,7 @@ export async function handleSubscriptions(id, request, env, user) {
   }
   if (method === 'DELETE') {
     const cur = await getSub(db, sid);
-    if (cur.sales.length) throw new HttpError(409, `這個訂閱已出貨 ${cur.sales.length} 次，無法刪除，請改為「取消」`);
+    if (cur.orders.length || cur.sales.length) throw new HttpError(409, `這個訂閱已產生 ${cur.orders.length + cur.sales.length} 期，無法刪除，請改為「取消」`);
     await db.prepare('DELETE FROM subscriptions WHERE subscription_id = ?').bind(sid).run();
     return json({ ok: true });
   }

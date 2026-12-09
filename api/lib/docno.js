@@ -5,6 +5,7 @@ const SOURCES = {
   L: ['green_bean_lots', 'lot_no'],    // 生豆批號
   R: ['roast_batches', 'batch_no'],    // 烘焙批次（= 熟豆批號）
   S: ['sales', 'sale_no'],             // 銷貨單
+  O: ['orders', 'order_no'],           // 訂購單
   T: ['bank_transactions', 'txn_no'],  // 銀行收支
   E: ['expenses', 'expense_no'],       // 費用
   RT: ['returns', 'return_no'],        // 退貨／折讓

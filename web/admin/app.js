@@ -798,10 +798,11 @@ async function pageRoasts() {
   load();
 }
 
-async function roastForm(id, reload) {
+async function roastForm(id, reload, preset = null) {
   try {
     const [rbeans, stock] = await Promise.all([lookup('roasted-beans', true), api('/inventory/green-beans')]);
-    const b = id ? (await api(`/roast-batches/${id}`)).data : { roast_date: today(), inputs: [{}] };
+    const b = id ? (await api(`/roast-batches/${id}`)).data
+      : { roast_date: today(), inputs: [{}], ...(preset ? { roasted_bean_id: preset.roasted_bean_id, note: preset.note } : {}) };
     const locked = !!b.locked;
     const dis = locked ? 'disabled' : '';
 
@@ -811,11 +812,27 @@ async function roastForm(id, reload) {
     for (const bean of stock.data) {
       for (const l of bean.lots) {
         const avail = r2(l.closing_qty + (own.get(l.lot_id)?.input_kg || 0));
-        if (avail > 0.0005) lots.push({ lot_id: l.lot_id, lot_no: l.lot_no, bean_name: bean.name, unit_cost: l.unit_cost, avail });
+        if (avail > 0.0005) lots.push({ lot_id: l.lot_id, lot_no: l.lot_no, bean_id: bean.bean_id, bean_name: bean.name, unit_cost: l.unit_cost, avail });
       }
     }
     for (const i of own.values()) { // 鎖定檢視時批號可能已用完，仍要顯示
       if (!lots.some((l) => l.lot_id === i.lot_id)) lots.push({ lot_id: i.lot_id, lot_no: i.lot_no, bean_name: i.bean_name, unit_cost: i.unit_cost, avail: i.input_kg });
+    }
+    // 由烘焙需求帶入：各生豆建議 kg 依批號先進先出分配
+    const presetShort = [];
+    if (preset?.inputs?.length) {
+      const rows = [];
+      for (const want of preset.inputs) {
+        let need = Math.ceil(want.kg * 100) / 100;
+        for (const l of lots.filter((x) => x.bean_id === want.bean_id)) {
+          if (need <= 0.0005) break;
+          const q = r2(Math.min(need, l.avail));
+          rows.push({ lot_id: l.lot_id, input_kg: q });
+          need = r2(need - q);
+        }
+        if (need > 0.0005) presetShort.push(`${esc(lots.find((x) => x.bean_id === want.bean_id)?.bean_name || '生豆')} 還差 ${kg(need)} kg`);
+      }
+      if (rows.length) b.inputs = rows;
     }
     const lotOpts = (sel) => '<option value="">選擇生豆批號</option>' + lots.map((l) =>
       `<option value="${l.lot_id}" ${l.lot_id === sel ? 'selected' : ''}>${esc(l.lot_no)}｜${esc(l.bean_name)}｜可用 ${kg(l.avail)} kg｜${fmt(l.unit_cost, 2)} 元/kg</option>`).join('');
@@ -830,6 +847,7 @@ async function roastForm(id, reload) {
       <h2>${id ? '烘焙批次 ' + esc(b.batch_no) : '新增烘焙批次'}</h2>
       ${locked ? '<div class="notice">此批次的熟豆已被使用（銷貨出庫），只能檢視，無法修改或刪除。</div>' : ''}
       ${!id && !lots.length ? '<div class="notice">目前沒有任何有庫存的生豆批號，請先建立進貨單。</div>' : ''}
+      ${preset?.notice ? `<div class="notice">${esc(preset.notice)}${presetShort.length ? `<br>生豆庫存不足：${presetShort.join('、')}。` : ''}</div>` : ''}
       ${!id && !rbeans.some((r) => r.is_active) ? '<div class="notice" id="noRb">還沒有熟豆品項：選好投入生豆後，按熟豆品項旁的「＋新增」就能直接建立（例：招牌綜合 中深焙）。</div>' : ''}
       <form id="f">
         <div class="form-grid">
@@ -990,15 +1008,16 @@ async function pageSales() {
   load();
 }
 
-async function saleForm(id, reload) {
+async function saleForm(id, reload, preset = null) {
   try {
     const [customers, products] = await Promise.all([lookup('customers', true), lookup('products', true)]);
-    const s = id ? (await api(`/sales/${id}`)).data : { sale_date: today(), channel: '門市', payment_method: '現金', payment_status: '未收', items: [{}], discount: 0, shipping_fee: 0 };
+    const s = id ? (await api(`/sales/${id}`)).data
+      : { sale_date: today(), channel: '門市', payment_method: '現金', payment_status: '未收', items: [{}], discount: 0, shipping_fee: 0, ...(preset || {}) };
     const prodOf = (pid) => products.find((p) => p.product_id === Number(pid));
     const priceFor = (p, cust) => (cust?.price_level === '批發價' && p.wholesale_price != null ? p.wholesale_price : p.retail_price);
 
     const itemRow = (it = {}) => `<tr>
-      <td><select data-k="product_id">${options(products, 'product_id', it.product_id, { blank: '選擇產品' })}</select></td>
+      <td><input type="hidden" data-k="order_item_id" value="${esc(it.order_item_id)}"><select data-k="product_id" ${it.order_item_id ? 'disabled' : ''}>${options(products, 'product_id', it.product_id, { blank: '選擇產品' })}</select>${it.order_no ? `<div class="hint">訂購單 ${esc(it.order_no)}</div>` : ''}</td>
       <td><select data-k="grind_size">${plainOpts(GRIND, it.grind_size, '')}</select></td>
       <td><input data-k="qty" type="number" step="1" min="1" value="${esc(it.qty)}" class="num"></td>
       <td><input data-k="unit_price" type="number" step="any" min="0" value="${esc(it.unit_price)}" class="num"></td>
@@ -1010,7 +1029,8 @@ async function saleForm(id, reload) {
       <h2>${id ? '銷貨單 ' + esc(s.sale_no) : '新增銷貨單'}</h2>
       ${s.overpaid ? `<div class="notice">已收 ${money(s.paid_amount)}，比應收淨額 ${money(s.net_amount)} 多 ${money(s.overpaid)}（應退客戶），請按「登錄退款」或確認金額。</div>` : ''}
       ${s.returns?.length ? '<div class="notice">這張銷貨單已有退貨／折讓，明細不能再修改（要改請先刪除退貨單）。</div>' : ''}
-      <form id="f">
+      ${s.from_orders ? `<div class="notice">由訂購單 ${esc(s.from_orders.join('、'))} 轉入：數量預設為未出貨量，可以改少（部分出貨），不需要出的明細直接刪除。運費、折扣只在訂購單第一次出貨時帶入。</div>` : ''}
+      <form id="f">${s.subscription_id && !id ? `<input type="hidden" name="subscription_id" value="${esc(s.subscription_id)}">` : ''}
         <div class="form-grid">
           <label>銷貨日期 *<input name="sale_date" type="date" required value="${esc(s.sale_date)}"></label>
           <label>銷貨單號<input name="sale_no" value="${esc(s.sale_no)}" placeholder="自動產生"></label>
@@ -1125,7 +1145,7 @@ async function saleForm(id, reload) {
     f.onsubmit = async (e) => {
       e.preventDefault();
       const body = Object.fromEntries(new FormData(f));
-      body.items = readItems().filter((it) => it.product_id || it.qty).map((it) => ({ product_id: it.product_id, grind_size: it.grind_size, qty: it.qty, unit_price: it.unit_price }));
+      body.items = readItems().filter((it) => it.product_id || it.qty).map((it) => ({ product_id: it.product_id, grind_size: it.grind_size, qty: it.qty, unit_price: it.unit_price, order_item_id: it.order_item_id || undefined }));
       const save = (extra = {}) => api(id ? `/sales/${id}` : '/sales', { method: id ? 'PUT' : 'POST', body: { ...body, ...extra } });
       try {
         let res;
@@ -1145,6 +1165,309 @@ async function saleForm(id, reload) {
       try { await api(`/sales/${id}`, { method: 'DELETE' }); closeModal(); toast('已刪除'); reload(); } catch (err) { fail(err); }
     };
   } catch (e) { fail(e); }
+}
+
+// ---------------------------------------------------------------- 訂購單（接單 → 烘焙 → 出貨）
+const ORDER_STATUS = ['進行中', '結案', '取消'];
+const ORDER_PROGRESS = ['未出貨', '部分出貨', '已出貨'];
+const progressTag = (o) => (o.status !== '進行中'
+  ? `<span class="tag">${esc(o.status)}</span>`
+  : `<span class="tag ${o.progress === '已出貨' ? '' : o.progress === '部分出貨' ? 'up' : 'warn'}">${esc(o.progress)}</span>`);
+
+async function pageOrders() {
+  const customers = await lookup('customers', true);
+  $('#main').innerHTML = `
+    <h2>訂購單</h2>
+    <div class="toolbar">
+      <label>檢視<select id="view"><option value="open">未完成（還沒出貨完）</option><option value="all">全部（依訂購日期）</option></select></label>
+      <span id="allOnly" hidden>
+        <label>起日<input type="date" id="from" value="${daysAgo(60)}"></label>
+        <label>迄日<input type="date" id="to" value="${today()}"></label>
+        <label>狀態<select id="status">${plainOpts(ORDER_STATUS, null, '全部')}</select></label>
+        <label>進度<select id="progress">${plainOpts(ORDER_PROGRESS, null, '全部')}</select></label>
+      </span>
+      <label>客戶<select id="cust"><option value="">全部</option><option value="none">散客</option>${options(customers, 'customer_id', null, { blank: null })}</select></label>
+      <button id="search">查詢</button><span class="spacer"></span>
+      <button id="demand">烘焙需求</button>
+      <button id="ship">轉銷貨單</button>
+      <button id="add" class="primary">＋ 新增訂購單</button>
+    </div>
+    <p class="hint">訂購單不扣庫存、不立應收。累積的未出貨數量會彙總到「生產 → 烘焙需求」；烘好後勾選同一位客戶的訂購單按「轉銷貨單」出貨（可只出一部分），存檔銷貨單時才扣熟豆、包材並立應收。</p>
+    <div class="stats" id="stats"></div>
+    <div class="card"><div class="table-wrap" id="list"></div></div>`;
+
+  const load = async () => {
+    try {
+      const view = $('#view').value;
+      $('#allOnly').hidden = view !== 'all';
+      const { data, summary } = await api('/orders' + qs(view === 'all'
+        ? { view, from: $('#from').value, to: $('#to').value, status: $('#status').value, progress: $('#progress').value, customer_id: $('#cust').value }
+        : { view, customer_id: $('#cust').value }));
+      $('#stats').innerHTML = statCards([['訂購單數', fmt(summary.count)], ['訂單金額', money(summary.total_amount)], ['待出貨熟豆 kg', kg(summary.remaining_kg)], ['已過需求日', fmt(summary.overdue), summary.overdue ? 'up' : '']]);
+      $('#list').innerHTML = data.length ? `<table><thead><tr><th style="width:32px"><input type="checkbox" id="pickAll" title="全選"></th><th>訂購日</th><th>需求日</th><th>單號</th><th>客戶</th><th>品項</th>
+        <th class="num">已出／訂購</th><th class="num">待出熟豆 kg</th><th class="num">合計</th><th>進度</th></tr></thead><tbody>
+        ${data.map((o) => `<tr class="clickable" data-id="${o.order_id}"><td data-pick>${o.status === '進行中' && o.progress !== '已出貨' ? `<input type="checkbox" class="pick" value="${o.order_id}">` : ''}</td>
+          <td>${esc(o.order_date)}</td><td>${esc(o.need_date)}${o.overdue ? ' <span class="tag warn">已過</span>' : ''}</td><td>${esc(o.order_no)}${o.subscription_id ? ' <span class="tag">訂閱</span>' : ''}</td>
+          <td>${o.customer_name ? esc(o.customer_name) : '<span class="tag">散客</span>'}</td><td>${esc(o.items_text)}</td>
+          <td class="num">${fmt(o.shipped_qty)}／${fmt(o.ordered_qty)}</td><td class="num">${o.remaining_kg && o.status === '進行中' ? kg(o.remaining_kg) : ''}</td>
+          <td class="num"><b>${money(o.total_amount)}</b></td><td>${progressTag(o)}</td></tr>`).join('')}
+        </tbody></table>` : `<div class="empty">${view === 'open' ? '沒有未完成的訂購單' : '此區間沒有訂購單'}</div>`;
+      $$('#list tr.clickable').forEach((tr) => tr.onclick = () => orderForm(Number(tr.dataset.id), load));
+      $$('#list [data-pick]').forEach((td) => td.onclick = (e) => e.stopPropagation());
+      if ($('#pickAll')) $('#pickAll').onchange = (e) => $$('#list .pick').forEach((c) => (c.checked = e.target.checked));
+    } catch (e) { fail(e); }
+  };
+  $('#view').onchange = load;
+  $('#search').onclick = load;
+  $('#demand').onclick = () => { location.hash = '#roast-demand'; };
+  $('#ship').onclick = () => {
+    const ids = $$('#list .pick:checked').map((c) => Number(c.value));
+    if (!ids.length) return toast('請先勾選要出貨的訂購單（同一位客戶可一次合併）', true);
+    shipOrders(ids, load);
+  };
+  $('#add').onclick = () => orderForm(null, load);
+  load();
+}
+
+/** 訂購單 → 銷貨單：帶入未出貨數量，開啟新增銷貨單（數量可改少 = 部分出貨） */
+async function shipOrders(ids, reload) {
+  try {
+    const orders = (await Promise.all(ids.map((id) => api(`/orders/${id}`)))).map((r) => r.data);
+    const bad = orders.find((o) => o.status !== '進行中');
+    if (bad) return toast(`訂購單 ${bad.order_no} 已${bad.status}，不能出貨`, true);
+    if (new Set(orders.map((o) => o.customer_id ?? 0)).size > 1) return toast('一張銷貨單只能合併同一位客戶的訂購單', true);
+    const items = orders.flatMap((o) => o.items.filter((it) => it.remaining_qty > 0).map((it) => ({
+      product_id: it.product_id, grind_size: it.grind_size, qty: it.remaining_qty, unit_price: it.unit_price, note: it.note,
+      order_item_id: it.item_id, order_no: o.order_no,
+    })));
+    if (!items.length) return toast('勾選的訂購單都已出貨完畢', true);
+    const fresh = orders.filter((o) => !o.shipped_qty); // 運費、折扣只在第一次出貨帶入
+    const subs = [...new Set(orders.map((o) => o.subscription_id).filter(Boolean))];
+    const o0 = orders[0];
+    saleForm(null, reload, {
+      sale_date: today(), customer_id: o0.customer_id, channel: o0.channel, payment_method: o0.payment_method,
+      discount: r2(fresh.reduce((s, o) => s + o.discount, 0)), shipping_fee: r2(fresh.reduce((s, o) => s + o.shipping_fee, 0)),
+      note: `訂購單 ${orders.map((o) => o.order_no).join('、')}`, subscription_id: subs.length === 1 ? subs[0] : null,
+      items, from_orders: orders.map((o) => o.order_no),
+    });
+  } catch (e) { fail(e); }
+}
+
+async function orderForm(id, reload) {
+  try {
+    const [customers, products] = await Promise.all([lookup('customers', true), lookup('products', true)]);
+    const o = id ? (await api(`/orders/${id}`)).data
+      : { order_date: today(), channel: 'LINE', payment_method: '轉帳', status: '進行中', items: [{}], discount: 0, shipping_fee: 0, sales: [], shipped_qty: 0 };
+    const prodOf = (pid) => products.find((p) => p.product_id === Number(pid));
+    const priceFor = (p, cust) => (cust?.price_level === '批發價' && p.wholesale_price != null ? p.wholesale_price : p.retail_price);
+    const cancelled = o.status === '取消';
+    const dis = cancelled ? 'disabled' : '';
+
+    const itemRow = (it = {}) => {
+      const shipped = it.shipped_qty || 0;
+      return `<tr>
+      <td><input type="hidden" data-k="item_id" value="${esc(it.item_id)}"><select data-k="product_id" ${shipped || cancelled ? 'disabled' : ''}>${options(products, 'product_id', it.product_id, { blank: '選擇產品' })}</select></td>
+      <td><select data-k="grind_size" ${dis}>${plainOpts(GRIND, it.grind_size, '')}</select></td>
+      <td><input data-k="qty" type="number" step="1" min="${shipped || 1}" value="${esc(it.qty)}" class="num" ${dis}></td>
+      <td><input data-k="unit_price" type="number" step="any" min="0" value="${esc(it.unit_price)}" class="num" ${dis}></td>
+      <td class="num" data-amount></td><td class="num" data-kg></td>
+      <td class="num">${it.item_id ? `${fmt(shipped)}${shipped >= it.qty ? ' ✓' : ''}` : ''}</td>
+      <td>${shipped || cancelled ? '' : '<button type="button" class="link" data-del>刪除</button>'}</td></tr>`;
+    };
+
+    const box = openModal(`
+      <h2>${id ? `訂購單 ${esc(o.order_no)} ${progressTag(o)}` : '新增訂購單'}</h2>
+      ${cancelled ? '<div class="notice">這張訂購單已取消，只能檢視；要修改請先「重新開啟」。</div>' : ''}
+      ${o.status === '結案' ? '<div class="notice">這張訂購單已結案：剩下沒出貨的數量不再算進烘焙需求，也不能再轉銷貨單。</div>' : ''}
+      <form id="f">
+        <div class="form-grid">
+          <label>訂購日期 *<input name="order_date" type="date" required value="${esc(o.order_date)}" ${dis}></label>
+          <label>訂購單號<input name="order_no" value="${esc(o.order_no)}" placeholder="自動產生" ${dis}></label>
+          <label>需求日期（預計出貨）<input name="need_date" type="date" value="${esc(o.need_date)}" ${dis}></label>
+          <label>客戶<span class="inline"><select name="customer_id" ${o.shipped_qty || cancelled ? 'disabled' : ''}>${options(customers, 'customer_id', o.customer_id, { blank: '散客（不指定）', label: (c) => `${c.name}（${c.price_level}）` })}</select>${o.shipped_qty || cancelled ? '' : '<button type="button" class="link" id="quickCust">＋新增</button>'}</span></label>
+          <label>通路<select name="channel" ${dis}>${plainOpts(CHANNELS, o.channel)}</select></label>
+          <label>付款方式（出貨時帶入）<select name="payment_method" ${dis}>${plainOpts(PAY_METHODS, o.payment_method)}</select></label>
+          <label class="full">備註（LINE 對話重點）<input name="note" value="${esc(o.note)}" ${dis}></label>
+        </div>
+        <div id="prefs"></div>
+        <div class="section-title">明細 ${cancelled ? '' : '<button type="button" id="addItem">＋ 新增一筆</button>'}</div>
+        <div class="table-wrap"><table class="items"><thead><tr><th style="min-width:220px">產品</th><th style="width:90px">研磨</th><th style="width:80px">數量</th><th style="width:100px">單價</th>
+          <th class="num">小計</th><th class="num">熟豆 kg</th><th class="num">已出貨</th><th></th></tr></thead>
+          <tbody id="items">${o.items.map(itemRow).join('')}</tbody></table></div>
+        <p class="hint">選產品後自動帶入單價（批發價客戶帶批發價）。訂購單不扣庫存；已出貨的明細不能換產品或刪除，數量不能少於已出貨量。</p>
+        <div class="totals">
+          <div><span>明細小計</span><span id="tItems"></span></div>
+          <div><span>折扣</span><input name="discount" type="number" step="any" min="0" value="${esc(o.discount)}" style="width:110px;text-align:right" ${dis}></div>
+          <div><span>運費</span><input name="shipping_fee" type="number" step="any" min="0" value="${esc(o.shipping_fee)}" style="width:110px;text-align:right" ${dis}></div>
+          <div class="grand"><span>合計</span><span id="tTotal"></span></div>
+          <div><span>熟豆合計</span><span id="tKg"></span></div>
+        </div>
+        ${o.sales?.length ? `<div class="section-title">出貨紀錄（銷貨單）</div><div class="table-wrap"><table><thead><tr><th>銷貨日</th><th>單號</th><th class="num">本單出貨數量</th><th class="num">銷貨單合計</th><th>收款</th></tr></thead><tbody>
+          ${o.sales.map((x) => `<tr class="clickable" data-sale="${x.sale_id}"><td>${esc(x.sale_date)}</td><td>${esc(x.sale_no)}</td><td class="num">${fmt(x.qty)}</td><td class="num">${money(x.total_amount)}</td><td>${payTag(x.payment_status)}</td></tr>`).join('')}</tbody></table></div>` : ''}
+        <div class="form-actions">
+          ${id && !o.sales?.length ? '<button type="button" class="danger" id="del">刪除</button>' : ''}
+          ${id && o.status === '進行中' && !o.shipped_qty ? '<button type="button" id="stCancel">取消訂單</button>' : ''}
+          ${id && o.status === '進行中' && o.shipped_qty && o.progress !== '已出貨' ? '<button type="button" id="stClose" title="剩下的數量不出了">結案</button>' : ''}
+          ${id && o.status !== '進行中' ? '<button type="button" id="stOpen">重新開啟</button>' : ''}
+          <span class="spacer"></span>
+          ${id && o.status === '進行中' && o.progress !== '已出貨' ? '<button type="button" id="ship" title="以已存檔的內容出貨">轉銷貨單</button>' : ''}
+          <button type="button" id="cancel">${cancelled ? '關閉' : '取消'}</button>${cancelled ? '' : '<button class="primary">存檔</button>'}
+        </div>
+      </form>`, true);
+
+    const f = $('#f', box);
+    const custOf = () => customers.find((c) => c.customer_id === Number(f.customer_id.value));
+    const readItems = () => $$('#items tr', box).map((tr) => Object.fromEntries($$('[data-k]', tr).map((el) => [el.dataset.k, el.value])));
+    const recalc = () => {
+      const rows = $$('#items tr', box);
+      let sum = 0, kgs = 0;
+      readItems().forEach((it, i) => {
+        const p = prodOf(it.product_id);
+        const q = Number(it.qty) || 0;
+        const amt = r2(q * (Number(it.unit_price) || 0));
+        const k = p?.roasted_bean_id && p.net_weight_g && q ? q * p.net_weight_g / 1000 : 0;
+        sum += amt; kgs += k;
+        $('[data-amount]', rows[i]).textContent = q ? money(amt) : '';
+        $('[data-kg]', rows[i]).textContent = k ? kg(k) : '';
+      });
+      $('#tItems', box).textContent = money(sum);
+      $('#tTotal', box).textContent = money(r2(sum) - (Number(f.discount.value) || 0) + (Number(f.shipping_fee.value) || 0));
+      $('#tKg', box).textContent = kg(kgs) + ' kg';
+    };
+    const showPrefs = async () => {
+      const el = $('#prefs', box);
+      el.innerHTML = '';
+      if (!f.customer_id.value) return;
+      try {
+        const { data } = await api(`/customers/${f.customer_id.value}`);
+        const lines = (data.preferences || []).map((p) => [p.roast_level, p.grind_size, p.flavor_notes, p.brew_method, p.favorite_products && '常買：' + p.favorite_products, p.dislikes && '不喜歡：' + p.dislikes, p.note].filter(Boolean).join('／')).filter(Boolean);
+        const extra = [data.line_id && 'LINE：' + data.line_id, data.shipping_address && '收件：' + data.shipping_address].filter(Boolean).join('　');
+        if (lines.length || extra) el.innerHTML = `<p class="hint">${lines.length ? '客戶喜好：' + lines.map(esc).join('；') : ''}${lines.length && extra ? '　｜　' : ''}${esc(extra)}</p>`;
+      } catch { /* 只是提示 */ }
+    };
+
+    $('#items', box).addEventListener('input', recalc);
+    $('#items', box).addEventListener('change', (e) => {
+      if (e.target.dataset.k === 'product_id') {
+        const p = prodOf(e.target.value);
+        const tr = e.target.closest('tr');
+        if (p) {
+          $('[data-k=unit_price]', tr).value = priceFor(p, custOf()) ?? '';
+          if (!$('[data-k=qty]', tr).value) $('[data-k=qty]', tr).value = 1;
+        }
+      }
+      recalc();
+    });
+    $('#items', box).addEventListener('click', (e) => { if (e.target.matches('[data-del]')) { e.target.closest('tr').remove(); recalc(); } });
+    f.discount.oninput = f.shipping_fee.oninput = recalc;
+    f.customer_id.onchange = () => {
+      const c = custOf();
+      if (!id && c && /月結/.test(c.payment_terms || '')) f.payment_method.value = '月結';
+      showPrefs();
+    };
+    if ($('#addItem', box)) $('#addItem', box).onclick = () => { $('#items', box).insertAdjacentHTML('beforeend', itemRow()); recalc(); };
+    if ($('#quickCust', box)) $('#quickCust', box).onclick = () => quickPanel(box, $('.form-grid', box), '新增客戶（建立後自動選取）', [
+      ['name', '姓名／公司', 'text', { required: true }], ['line_id', 'LINE ID'], ['phone', '電話'],
+      ['price_level', '價格等級', 'enum', { values: ['零售價', '批發價', 'VIP'], value: '零售價', noBlank: true }],
+      ['shipping_address', '收件地址', 'text', { full: true }],
+    ], async (v) => {
+      const { data } = await api('/customers', { method: 'POST', body: { ...v, customer_type: '零售', source: 'LINE' } });
+      customers.push(data);
+      f.customer_id.innerHTML = options(customers, 'customer_id', data.customer_id, { blank: '散客（不指定）', label: (c) => `${c.name}（${c.price_level}）` });
+      toast(`已建立客戶：${data.name}`);
+      showPrefs();
+    });
+    $$('[data-sale]', box).forEach((tr) => tr.onclick = () => saleForm(Number(tr.dataset.sale), reload));
+    $('#cancel', box).onclick = closeModal;
+    recalc();
+    showPrefs();
+
+    const setStatus = async (status, msg) => {
+      if (!confirm(msg)) return;
+      try { await api(`/orders/${id}`, { method: 'PATCH', body: { status } }); closeModal(); toast(`已改為「${status}」`); reload?.(); } catch (err) { fail(err); }
+    };
+    if ($('#stCancel', box)) $('#stCancel', box).onclick = () => setStatus('取消', `確定取消訂購單 ${o.order_no}？\n取消後不算烘焙需求，可以再重新開啟。`);
+    if ($('#stClose', box)) $('#stClose', box).onclick = () => setStatus('結案', `確定結案 ${o.order_no}？\n已出貨 ${o.shipped_qty}／訂購 ${o.ordered_qty}，剩下的數量不再出貨、不算烘焙需求。`);
+    if ($('#stOpen', box)) $('#stOpen', box).onclick = () => setStatus('進行中', `重新開啟 ${o.order_no}？`);
+    if ($('#ship', box)) $('#ship', box).onclick = () => shipOrders([id], reload);
+
+    f.onsubmit = async (e) => {
+      e.preventDefault();
+      const body = Object.fromEntries(new FormData(f));
+      if (f.customer_id.disabled) body.customer_id = o.customer_id ?? '';
+      body.items = readItems().filter((it) => it.product_id || it.qty).map((it) => ({ item_id: it.item_id || undefined, product_id: it.product_id, grind_size: it.grind_size, qty: it.qty, unit_price: it.unit_price }));
+      try {
+        const res = await api(id ? `/orders/${id}` : '/orders', { method: id ? 'PUT' : 'POST', body });
+        closeModal();
+        toast(`已存檔 ${res.data.order_no}（${kg(res.data.remaining_kg)} kg 待出貨）`);
+        reload?.();
+      } catch (err) { fail(err); }
+    };
+    if ($('#del', box)) $('#del', box).onclick = async () => {
+      if (!confirm(`確定刪除訂購單 ${o.order_no}？無法復原。`)) return;
+      try { await api(`/orders/${id}`, { method: 'DELETE' }); closeModal(); toast('已刪除'); reload?.(); } catch (err) { fail(err); }
+    };
+  } catch (e) { fail(e); }
+}
+
+// ---------------------------------------------------------------- 烘焙需求（彙總未出貨訂購單）
+async function pageRoastDemand() {
+  $('#main').innerHTML = `
+    <h2>烘焙需求</h2>
+    <div class="toolbar">
+      <label>需求日截止<input type="date" id="to" title="只算需求日在這天（含）之前的訂購單；沒填需求日的訂購單一律算進來"></label>
+      <button id="search">重新整理</button><span class="spacer"></span>
+      <button id="orders">訂購單</button>
+    </div>
+    <p class="hint">彙總「進行中」訂購單還沒出貨的數量，依熟豆品項換算 kg，扣掉現有熟豆庫存 = 還要烘多少。建議投入生豆 = 待烘 kg ÷（1 − 失重率）；失重率取這個熟豆品項最近 10 批，生豆比例沿用最近一批。現有熟豆庫存不分需求日，全部拿來扣抵。</p>
+    <div class="stats" id="stats"></div>
+    <div class="card"><div class="table-wrap" id="list"></div></div>
+    <div id="others"></div>`;
+  const canRoast = canWriteRes('roast-batches');
+  const load = async () => {
+    try {
+      const { data, others, summary } = await api('/orders/demand' + qs({ to: $('#to').value }));
+      $('#stats').innerHTML = statCards([['訂購單數', fmt(summary.order_count)], ['訂單熟豆 kg', kg(summary.order_kg)], ['待烘熟豆 kg', kg(summary.net_kg), summary.net_kg ? 'up' : ''],
+        ['建議投入生豆 kg', kg(summary.green_kg)], ['需要烘的品項', fmt(summary.to_roast)]]);
+      $('#list').innerHTML = data.length ? `<table><thead><tr><th>熟豆品項</th><th>最早需求日</th><th class="num">訂單</th><th class="num">訂單需求 kg</th><th class="num">現有熟豆 kg</th>
+        <th class="num">待烘 kg</th><th class="num">失重率</th><th class="num">建議投入生豆 kg</th><th>生豆（最近一批比例：需要／庫存）</th><th></th></tr></thead><tbody>
+        ${data.map((b, i) => `<tr class="clickable bean" data-i="${i}"><td>▸ <b>${esc(b.roasted_bean_name)}</b></td><td>${esc(b.earliest_need)}</td><td class="num">${b.order_count}</td>
+          <td class="num">${kg(b.order_kg)}</td><td class="num ${b.stock_kg < 0 ? 'down' : ''}">${kg(b.stock_kg)}</td>
+          <td class="num">${b.net_kg > 0 ? `<b class="up">${kg(b.net_kg)}</b>` : '<span class="tag">庫存足夠</span>'}</td>
+          <td class="num" title="${esc(b.loss_basis)}">${pct(b.loss_rate)}</td><td class="num">${b.green_kg ? kg(b.green_kg) : ''}</td>
+          <td>${b.recipe.length ? b.recipe.map((r) => `${esc(r.bean_name)} ${fmt(r.share * 100, 0)}%${b.green_kg ? `：${kg(r.need_kg)}／${kg(r.stock_kg)}${r.short_kg > 0 ? ` <span class="tag warn">不足 ${kg(r.short_kg)}</span>` : ''}` : ''}`).join('<br>') : '<span class="hint">還沒烘過，請自行選生豆</span>'}</td>
+          <td data-act>${b.net_kg > 0 && canRoast ? `<button type="button" data-roast="${i}">建立烘焙批次</button>` : ''}</td></tr>
+          ${b.lines.map((l) => `<tr class="sub clickable" data-parent="${i}" data-order="${l.order_id}" hidden><td>${esc(l.order_no)}　${l.customer_name ? esc(l.customer_name) : '散客'}</td><td>${esc(l.need_date)}</td><td></td>
+            <td class="num">${kg(l.remaining_kg)}</td><td colspan="2">${esc(l.product_name)}${l.grind_size ? '・' + esc(l.grind_size) : ''} × ${fmt(l.remaining_qty)}${l.shipped_qty ? `（已出 ${fmt(l.shipped_qty)}）` : ''}</td><td colspan="4"></td></tr>`).join('')}`).join('')}
+        </tbody></table>` : '<div class="empty">沒有待出貨的訂購單</div>';
+      $('#others').innerHTML = others.length ? `<div class="section-title">不需烘焙的品項（器具、禮盒，或產品沒設定熟豆品項／每包淨重）</div>
+        <div class="card"><div class="table-wrap"><table><thead><tr><th>訂購單</th><th>客戶</th><th>產品</th><th class="num">未出貨數量</th><th>需求日</th></tr></thead><tbody>
+        ${others.map((l) => `<tr class="clickable" data-order="${l.order_id}"><td>${esc(l.order_no)}</td><td>${esc(l.customer_name || '散客')}</td><td>${esc(l.product_name)}</td><td class="num">${fmt(l.remaining_qty)}</td><td>${esc(l.need_date)}</td></tr>`).join('')}
+        </tbody></table></div></div>` : '';
+      $$('#list tr.bean').forEach((tr) => tr.onclick = () => {
+        const subs = $$(`#list tr[data-parent="${tr.dataset.i}"]`);
+        const open = subs[0]?.hidden;
+        subs.forEach((x) => (x.hidden = !open));
+        tr.cells[0].firstChild.textContent = open ? '▾ ' : '▸ ';
+      });
+      $$('#list [data-act]').forEach((td) => td.onclick = (e) => e.stopPropagation());
+      $$('[data-order]').forEach((tr) => tr.onclick = () => orderForm(Number(tr.dataset.order), load));
+      $$('[data-roast]').forEach((btn) => btn.onclick = () => {
+        const b = data[Number(btn.dataset.roast)];
+        const orderNos = [...new Set(b.lines.map((l) => l.order_no))];
+        roastForm(null, load, {
+          roasted_bean_id: b.roasted_bean_id,
+          inputs: b.recipe.map((r) => ({ bean_id: r.bean_id, kg: r.need_kg })),
+          note: `依訂購單 ${orderNos.slice(0, 5).join('、')}${orderNos.length > 5 ? ` 等 ${orderNos.length} 張` : ''}`,
+          notice: `依烘焙需求帶入：待烘 ${kg(b.net_kg)} kg，失重率 ${pct(b.loss_rate)}（${b.loss_basis}），建議投入生豆 ${kg(b.green_kg)} kg。生豆批號依先進先出帶入，可自行調整；「產出熟豆 kg」請烘完後填實際重量。`,
+        });
+      });
+    } catch (e) { fail(e); }
+  };
+  $('#search').onclick = load;
+  $('#to').onchange = load;
+  $('#orders').onclick = () => { location.hash = '#orders'; };
+  load();
 }
 
 // ---------------------------------------------------------------- 客戶購買紀錄
@@ -2014,11 +2337,11 @@ async function pageSubscriptions() {
     <h2>訂閱</h2>
     <div class="section-title">待出貨</div>
     <div class="toolbar">
-      <label>出貨日<input type="date" id="shipDate" value="${today()}"></label>
+      <label>產生日<input type="date" id="shipDate" value="${today()}"></label>
       <button id="loadDue">重新整理</button><span class="spacer"></span>
-      <button id="gen" class="primary">產生勾選的銷貨單</button>
+      <button id="gen" class="primary">產生勾選的訂購單</button>
     </div>
-    <p class="hint">列出「下次出貨日」在出貨日當天或之前、進行中的訂閱。勾選後一次產生銷貨單（銷貨日 = 出貨日，會扣熟豆與包材），並把下次出貨日往後推一期。沒按就不會出貨。</p>
+    <p class="hint">列出「下次出貨日」在這天當天或之前、進行中的訂閱。勾選後一次產生訂購單（訂購日 = 這天、需求日 = 應出貨日），並把下次出貨日往後推一期；沒按就不會產生。訂購單不扣庫存，數量會算進「烘焙需求」，烘好後到「訂購單」轉銷貨單出貨。</p>
     <div class="card"><div class="table-wrap" id="due"></div></div>
     <div class="section-title">全部訂閱</div>
     <div class="toolbar">
@@ -2030,7 +2353,7 @@ async function pageSubscriptions() {
   const loadDue = async () => {
     try {
       const { data, total } = await api('/subscriptions/due' + qs({ date: $('#shipDate').value }));
-      $('#due').innerHTML = data.length ? `<table><thead><tr><th style="width:36px"><input type="checkbox" id="all" checked></th><th>應出貨日</th><th>客戶</th><th>產品</th><th>研磨</th><th class="num">數量</th><th class="num">金額</th><th>頻率</th><th>出貨後下次</th></tr></thead><tbody>
+      $('#due').innerHTML = data.length ? `<table><thead><tr><th style="width:36px"><input type="checkbox" id="all" checked></th><th>應出貨日</th><th>客戶</th><th>產品</th><th>研磨</th><th class="num">數量</th><th class="num">金額</th><th>頻率</th><th>產生後下次</th></tr></thead><tbody>
         ${data.map((s) => `<tr><td><input type="checkbox" data-sub="${s.subscription_id}" checked></td><td>${esc(s.next_ship_date)}${s.next_ship_date < $('#shipDate').value ? ' <span class="tag warn">已過期</span>' : ''}</td><td>${esc(s.customer_name)}</td><td>${esc(s.product_name)}</td><td>${esc(s.grind_size)}</td>
           <td class="num">${s.qty}</td><td class="num">${money(s.amount)}</td><td>${esc(s.frequency)}</td><td>${esc(s.after)}</td></tr>`).join('')}
         <tr class="total"><td></td><td>合計</td><td colspan="4"></td><td class="num">${money(total)}</td><td colspan="2"></td></tr></tbody></table>` : '<div class="empty">沒有待出貨的訂閱</div>';
@@ -2041,29 +2364,21 @@ async function pageSubscriptions() {
     try {
       const { data, summary } = await api('/subscriptions' + qs({ status: $('#status').value }));
       $('#stats').innerHTML = statCards([['訂閱數', fmt(summary.count)], ['進行中', fmt(summary.active)], ['每月約當營收', money(summary.monthly), 'up']]);
-      $('#list').innerHTML = data.length ? `<table><thead><tr><th>客戶</th><th>產品</th><th class="num">每期數量</th><th class="num">每期金額</th><th>頻率</th><th>下次出貨</th><th>開始</th><th>結束</th><th class="num">已出貨</th><th>狀態</th></tr></thead><tbody>
+      $('#list').innerHTML = data.length ? `<table><thead><tr><th>客戶</th><th>產品</th><th class="num">每期數量</th><th class="num">每期金額</th><th>頻率</th><th>下次出貨</th><th>開始</th><th>結束</th><th class="num">已產生期數</th><th>狀態</th></tr></thead><tbody>
         ${data.map((s) => `<tr class="clickable" data-id="${s.subscription_id}"><td>${esc(s.customer_name)}</td><td>${esc(s.product_name)}</td><td class="num">${s.qty}</td><td class="num">${money(s.amount)}</td><td>${esc(s.frequency)}</td>
           <td>${esc(s.next_ship_date)}</td><td>${esc(s.start_date)}</td><td>${esc(s.end_date)}</td><td class="num">${s.shipped_count}</td><td><span class="tag ${s.status === '進行中' ? '' : 'warn'}">${esc(s.status)}</span></td></tr>`).join('')}
         </tbody></table>` : '<div class="empty">還沒有訂閱</div>';
       $$('#list tr.clickable').forEach((tr) => tr.onclick = () => subForm(Number(tr.dataset.id), () => { load(); loadDue(); }));
     } catch (e) { fail(e); }
   };
-  const generate = async (ids, allow = false) => {
-    const { data } = await api('/subscriptions/generate', { method: 'POST', body: { date: $('#shipDate').value, ids, allow_shortage: allow } });
-    const ok = data.filter((r) => r.ok);
-    const short = data.filter((r) => r.shortage);
-    const bad = data.filter((r) => !r.ok && !r.shortage);
-    if (short.length && confirm(`以下訂閱庫存不足：\n\n${short.map((r) => shortageLines(r.shortages).join('\n')).join('\n')}\n\n仍要產生這 ${short.length} 張銷貨單嗎？`)) {
-      ok.push(...(await generate(short.map((r) => r.subscription_id), true)).ok);
-    }
-    return { ok, bad };
-  };
   $('#gen').onclick = async () => {
     const ids = $$('#due [data-sub]:checked').map((c) => Number(c.dataset.sub));
-    if (!ids.length) return toast('請先勾選要出貨的訂閱', true);
+    if (!ids.length) return toast('請先勾選要產生訂購單的訂閱', true);
     try {
-      const { ok, bad } = await generate(ids);
-      toast(`已產生 ${ok.length} 張銷貨單${ok.length ? '：' + ok.map((r) => r.sale_no).join('、') : ''}${bad.length ? `；${bad.length} 筆失敗（${bad.map((r) => r.error).join('、')}）` : ''}`, bad.length > 0);
+      const { data } = await api('/subscriptions/generate', { method: 'POST', body: { date: $('#shipDate').value, ids } });
+      const ok = data.filter((r) => r.ok);
+      const bad = data.filter((r) => !r.ok);
+      toast(`已產生 ${ok.length} 張訂購單${ok.length ? '：' + ok.map((r) => r.order_no).join('、') : ''}${bad.length ? `；${bad.length} 筆失敗（${bad.map((r) => r.error).join('、')}）` : ''}`, bad.length > 0);
       loadDue(); load();
     } catch (e) { fail(e); }
   };
@@ -2077,7 +2392,7 @@ async function pageSubscriptions() {
 async function subForm(id, reload) {
   try {
     const [customers, products] = await Promise.all([lookup('customers', true), lookup('products', true)]);
-    const s = id ? (await api(`/subscriptions/${id}`)).data : { start_date: today(), next_ship_date: today(), frequency: '每月', status: '進行中', qty: 1, channel: 'LINE', payment_method: '轉帳', shipping_fee: 0, sales: [] };
+    const s = id ? (await api(`/subscriptions/${id}`)).data : { start_date: today(), next_ship_date: today(), frequency: '每月', status: '進行中', qty: 1, channel: 'LINE', payment_method: '轉帳', shipping_fee: 0, sales: [], orders: [] };
     const box = openModal(`
       <h2>${id ? `訂閱 #${id}` : '新增訂閱'}</h2>
       <form id="f">
@@ -2097,7 +2412,10 @@ async function subForm(id, reload) {
           <label>狀態<select name="status">${plainOpts(SUB_STATUS, s.status)}</select></label>
           <label class="full">備註<input name="note" value="${esc(s.note)}"></label>
         </div>
-        ${s.sales.length ? `<div class="section-title">出貨紀錄</div><div class="table-wrap"><table><thead><tr><th>銷貨日</th><th>單號</th><th class="num">金額</th><th>收款</th></tr></thead><tbody>
+        ${s.orders?.length ? `<div class="section-title">訂購單</div><div class="table-wrap"><table><thead><tr><th>訂購日</th><th>需求日</th><th>單號</th><th class="num">已出／訂購</th><th class="num">金額</th><th>狀態</th></tr></thead><tbody>
+          ${s.orders.map((x) => `<tr class="clickable" data-order="${x.order_id}"><td>${esc(x.order_date)}</td><td>${esc(x.need_date)}</td><td>${esc(x.order_no)}</td><td class="num">${fmt(x.shipped_qty)}／${fmt(x.ordered_qty)}</td><td class="num">${money(x.total_amount)}</td>
+            <td>${progressTag({ status: x.status, progress: x.shipped_qty <= 0 ? '未出貨' : x.shipped_qty >= x.ordered_qty ? '已出貨' : '部分出貨' })}</td></tr>`).join('')}</tbody></table></div>` : ''}
+        ${s.sales.length ? `<div class="section-title">出貨紀錄（銷貨單）</div><div class="table-wrap"><table><thead><tr><th>銷貨日</th><th>單號</th><th class="num">金額</th><th>收款</th></tr></thead><tbody>
           ${s.sales.map((x) => `<tr class="clickable" data-sale="${x.sale_id}"><td>${esc(x.sale_date)}</td><td>${esc(x.sale_no)}</td><td class="num">${money(x.total_amount)}</td><td>${payTag(x.payment_status)}</td></tr>`).join('')}</tbody></table></div>` : ''}
         <div class="form-actions">
           ${id ? '<button type="button" class="danger" id="del">刪除</button>' : ''}<span class="spacer"></span>
@@ -2111,6 +2429,7 @@ async function subForm(id, reload) {
       if (p) f.unit_price.value = (c?.price_level === '批發價' && p.wholesale_price != null ? p.wholesale_price : p.retail_price) ?? '';
     };
     $$('[data-sale]', box).forEach((tr) => tr.onclick = () => saleForm(Number(tr.dataset.sale), reload));
+    $$('[data-order]', box).forEach((tr) => tr.onclick = () => orderForm(Number(tr.dataset.order), reload));
     $('#cancel', box).onclick = closeModal;
     f.onsubmit = async (e) => {
       e.preventDefault();
@@ -2597,7 +2916,7 @@ function pageManual() {
 // ---------------------------------------------------------------- Phase 5 共用：權限、Excel
 let ME = null; // /api/me：email、role、read、write、modules
 const ROUTE_RES = {
-  purchases: 'purchases', sales: 'sales', 'customer-history': 'sales', returns: 'returns', subscriptions: 'subscriptions', invoices: 'invoices',
+  purchases: 'purchases', orders: 'orders', 'roast-demand': 'orders', sales: 'sales', 'customer-history': 'sales', returns: 'returns', subscriptions: 'subscriptions', invoices: 'invoices',
   roasts: 'roast-batches', 'stock-beans': 'inventory', 'stock-roasted': 'inventory', 'stock-packaging': 'inventory', 'stock-counts': 'stock-counts', 'opening-stock': 'opening-stock',
   bank: 'bank-transactions', expenses: 'expenses', receivables: 'finance', payables: 'finance', 'expense-summary': 'finance', reconcile: 'reconcile',
   recipes: 'recipes', 'rpt-profit': 'reports', 'rpt-pnl': 'reports', 'rpt-loss': 'reports', 'rpt-trace': 'reports', 'rpt-stock': 'inventory', 'rpt-processing': 'reports',
@@ -3335,7 +3654,7 @@ function userForm(u, reload) {
 
 // ---------------------------------------------------------------- 操作日誌
 const RES_LABELS = {
-  purchases: '進貨單', sales: '銷貨單', returns: '退貨／折讓', subscriptions: '訂閱', invoices: '發票', 'roast-batches': '烘焙批次', 'opening-stock': '期初庫存', 'stock-counts': '盤點／調整',
+  purchases: '進貨單', orders: '訂購單', sales: '銷貨單', returns: '退貨／折讓', subscriptions: '訂閱', invoices: '發票', 'roast-batches': '烘焙批次', 'opening-stock': '期初庫存', 'stock-counts': '盤點／調整',
   'bank-transactions': '銀行收支', expenses: '費用', reconcile: '銀行對帳', recipes: '產品配方', users: '使用者', import: '主檔匯入', shop: '商店資料',
   suppliers: '供應商', customers: '客戶', 'green-beans': '生豆品項', 'roasted-beans': '熟豆品項', 'packaging-items': '包材', products: '產品', 'bank-accounts': '銀行帳戶', 'expense-categories': '費用類別',
 };
@@ -3489,6 +3808,8 @@ async function pageData() {
 // ---------------------------------------------------------------- 路由
 const ROUTES = {
   purchases: pagePurchases,
+  orders: pageOrders,
+  'roast-demand': pageRoastDemand,
   sales: pageSales,
   'customer-history': pageCustomerHistory,
   roasts: pageRoasts,

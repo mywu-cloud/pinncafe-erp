@@ -17,6 +17,8 @@ import { handleBank } from './finance/bank.js';
 import { handleInvoices } from './finance/invoices.js';
 import { handleReturns } from './transaction/returns.js';
 import { handleSubscriptions } from './transaction/subscriptions.js';
+import { handleOrders } from './transaction/orders.js';
+import { ensureSchema } from './lib/migrate.js';
 import { handleCounts } from './inventory/counts.js';
 import { handleRecipes } from './master/recipes.js';
 import { handleItemWizard } from './master/wizard.js';
@@ -41,6 +43,7 @@ async function route(request, env, user) {
   if (resources[resource]) return handleMaster(resource, id, request, env);
   if (resource === 'purchases') return handlePurchases(id, request, env, email);
   if (resource === 'sales') return handleSales(id, request, env, email);
+  if (resource === 'orders') return handleOrders(id, request, env, email);
   if (resource === 'roast-batches') return handleRoasts(id, request, env, email);
   if (resource === 'opening-stock') return handleOpening(id, request, env, email);
   if (resource === 'returns') return handleReturns(id, request, env, email);
@@ -125,6 +128,7 @@ async function withAudit(request, env, user) {
 export async function handleApi(request, env) {
   try {
     if (!env.DB) throw new HttpError(500, '尚未綁定 D1 資料庫（binding 名稱須為 DB）');
+    await ensureSchema(env.DB); // 新版資料表／欄位不存在時自動補上（訂購單）
     const email = await authenticate(request, env);
     const user = await loadUser(env.DB, email);
     const url = new URL(request.url);

@@ -3,7 +3,7 @@
 > 本文件為 [README.md](./README.md) 的詳細規格。
 > 欄位標記：**PK** 主鍵、**FK** 外鍵、**IDX** 建議索引、`auto` 系統自動計算
 >
-> **實作狀態**：Phase 1～5 已完成（建表語法見 `db/schema.sql`；既有資料庫升級見 `db/migrations/`）。實作決議與對原規格的調整集中記錄在 [第 11 節](#11-phase-1-實作決議)（Phase 1）與 [第 12 節](#12-phase-2-實作決議)（Phase 2）、[第 13 節](#13-期初庫存)（期初庫存）、[第 14 節](#14-phase-3-實作決議)（Phase 3）、[第 15 節](#15-phase-4-實作決議)（Phase 4）、[第 16 節](#16-phase-5-實作決議)（Phase 5），各表欄位也已同步更新。
+> **實作狀態**：Phase 1～5 已完成（建表語法見 `db/schema.sql`；既有資料庫升級見 `db/migrations/`）。實作決議與對原規格的調整集中記錄在 [第 11 節](#11-phase-1-實作決議)（Phase 1）與 [第 12 節](#12-phase-2-實作決議)（Phase 2）、[第 13 節](#13-期初庫存)（期初庫存）、[第 14 節](#14-phase-3-實作決議)（Phase 3）、[第 15 節](#15-phase-4-實作決議)（Phase 4）、[第 16 節](#16-phase-5-實作決議)（Phase 5）、[第 18 節](#18-訂購單與烘焙需求)（訂購單），各表欄位也已同步更新。
 > 技術選型：Cloudflare Pages（前端）＋ Pages Functions／Workers（API）＋ D1（SQLite）。
 
 ---
@@ -27,6 +27,7 @@
 15. [Phase 4 實作決議](#15-phase-4-實作決議)
 16. [Phase 5 實作決議](#16-phase-5-實作決議)
 17. [品項快速建立](#17-品項快速建立)
+18. [訂購單與烘焙需求](#18-訂購單與烘焙需求)
 
 ---
 
@@ -46,14 +47,15 @@
 | 交易 | 進貨 purchases / purchase_items | 原規劃（Phase 1 完成） |
 | | 銷貨 sales / sale_items | 原規劃（Phase 2 完成） |
 | | 退貨／折讓 returns / return_items | **新增**（Phase 4 完成） |
-| | 訂閱訂單 subscriptions | **新增**（Phase 4 完成） |
+| | 訂購單 orders / order_items | **新增**（2026-12：LINE 接單 → 烘焙需求 → 轉銷貨單） |
+| | 訂閱訂單 subscriptions | **新增**（Phase 4 完成；2026-12 改為產生訂購單） |
 | | 發票 invoices | **新增**（Phase 4 完成） |
 | 庫存與生產 | 生豆庫存 green_bean_lots | 原規劃（改為批號制） |
 | | 烘焙批次 roast_batches / roast_batch_inputs | **新增**（Phase 2 完成） |
 | | 熟豆庫存 roasted_lots | **新增**（Phase 2 完成） |
 | | 庫存異動 inventory_movements | **新增** |
 | | 盤點 stock_counts / stock_count_items | **新增**（Phase 4 完成） |
-| | 單號流水號 doc_sequences | **新增**（Phase 1；Phase 2 加入 R、S；Phase 3 加入 T、E；Phase 4 加入 RT、C） |
+| | 單號流水號 doc_sequences | **新增**（Phase 1；Phase 2 加入 R、S；Phase 3 加入 T、E；Phase 4 加入 RT、C；訂購單加入 O） |
 | 財務 | 銀行收支 bank_transactions | 原規劃（Phase 3 完成） |
 | | 收付款沖帳 payment_allocations | **新增**（Phase 3 完成） |
 | | 費用支出 expenses | **新增**（Phase 3 完成） |
@@ -332,6 +334,7 @@
 | deduct_kg | decimal `auto` | 應扣熟豆 kg = 數量 × 產品每包淨重 ÷ 1000（產品未指定熟豆品項 → 0） |
 | cost_amount | decimal `auto` | 本筆成本 = Σ（扣的各批 kg × 該批每 kg 成本）＋ packaging_cost |
 | packaging_cost | decimal `auto` | 依配方扣的包材成本（移動平均成本，Phase 4） |
+| order_item_id | FK → order_items **IDX** | 由哪一筆訂購明細出貨（可空；見 3.8） |
 | unit_cost | decimal `auto` | 每包成本 = cost_amount ÷ qty（算毛利用） |
 | note | text | |
 
@@ -371,7 +374,7 @@
 | next_ship_date | date **IDX** | 下次出貨日 |
 | start_date / end_date | date | |
 | status | enum | 進行中／暫停／取消 |
-| channel / payment_method | enum | 產生銷貨單時帶入 |
+| channel / payment_method | enum | 產生訂購單時帶入（2026-12 前為產生銷貨單） |
 | note | text | |
 
 ### 3.7 發票 `invoices`（Phase 4 已實作，手動登錄）
@@ -390,6 +393,31 @@
 | status | enum | 開立／作廢／折讓 |
 | void_date / void_reason | | 作廢資料 |
 | note、created_by、created_at、updated_at | | |
+
+### 3.8 訂購單 `orders` / `order_items`（2026-12 新增）
+
+接單 → 烘焙 → 出貨。訂購單**不扣庫存、不立應收、不能收款（不掛預收）**；出貨時轉成銷貨單才扣庫存、立應收。
+
+`orders`（表頭）
+
+| 欄位 | 型別 | 說明 |
+|---|---|---|
+| order_id | PK | |
+| order_no | text UNIQUE | 自動產生 `O{YYYYMMDD}-{NN}`，存檔前可修改 |
+| order_date | date **IDX** | 訂購日期 |
+| need_date | date **IDX** | 需求日期（預計出貨日，可空）。烘焙需求可依此截止 |
+| customer_id | FK → customers **IDX** | 散客可為空；已有出貨後不可改 |
+| channel | enum | 預設 LINE |
+| payment_method | enum | 預設轉帳；轉銷貨單時帶入 |
+| subtotal / discount / shipping_fee / total_amount | decimal | 同銷貨單算法；運費、折扣在**第一次出貨**時帶入銷貨單 |
+| status | enum **IDX** | 進行中／結案（剩下的不出了）／取消（沒有出貨過才可以） |
+| subscription_id | FK → subscriptions | 由訂閱產生 |
+| note、created_by、created_at、updated_at | | |
+
+`order_items`：item_id、order_id、line_no、product_id、grind_size、qty、unit_price、amount、note。
+
+> **已出貨量**不存欄位：= Σ `sale_items.qty`（`order_item_id` = 這筆明細）。進度（未出貨／部分出貨／已出貨）即時計算。
+> 刪除銷貨單或修改其數量，訂購單的已出貨量自動跟著變。
 
 ---
 
@@ -701,6 +729,10 @@ erDiagram
   customers ||--o{ customer_preferences : "喜好"
   customers ||--o{ sales : "購買"
   customers ||--o{ subscriptions : "訂閱"
+  customers ||--o{ orders : "訂購"
+  orders ||--|{ order_items : "明細"
+  subscriptions ||--o{ orders : "每期產生"
+  order_items ||--o{ sale_items : "出貨"
   sales ||--|{ sale_items : "明細"
   products ||--o{ sale_items : "品項"
   roasted_lots ||--o{ inventory_movements : "銷貨出庫（ref = sale_items）"
@@ -775,11 +807,11 @@ erDiagram
 - 包材現有量 < `safety_stock` → 補貨提醒
 - 熟豆距賞味期限 ≤ 7 天 → 出清提醒
 
-### 8.6 訂閱（Phase 4 已實作）
+### 8.6 訂閱（Phase 4 已實作；2026-12 改為產生訂購單）
 - 不自動開單：「訂閱 → 待出貨」列出下次出貨日在指定日（含）之前、進行中、未過結束日的訂閱
-- 勾選後一次產生銷貨單（銷貨日 = 出貨日；扣熟豆與包材），同一個 D1 batch 把下次出貨日往後推一期（每週 +7、雙週 +14、每月 +1 個月，月底自動調整）
-- 庫存不足時列出不足項目，確認後強制產生
-- 已出貨過的訂閱不可刪除，改為「取消」
+- 勾選後一次產生**訂購單**（訂購日 = 指定日、需求日 = 應出貨日、帶 subscription_id），同一個 D1 batch 把下次出貨日往後推一期（每週 +7、雙週 +14、每月 +1 個月，月底自動調整）
+- 訂購單不扣庫存，所以產生時不檢查庫存；數量算進烘焙需求，出貨時由訂購單轉銷貨單（銷貨單也帶 subscription_id）
+- 已產生期數 = 訂購單數 ＋ 改版前直接產生的銷貨單數；產生過的訂閱不可刪除，改為「取消」
 
 ### 8.7 退貨／折讓（Phase 4 已實作）
 - 退貨單掛在原單上；原單應收（付）淨額 = 合計 − 退貨／折讓，收付款狀態依淨額重算
@@ -795,6 +827,14 @@ erDiagram
 - 調整：試喝／樣品／報廢直接扣庫存
 - 修改 = 整張重寫；刪除 = 異動一起刪除
 - 盤點／調整的異動跟其他使用一樣，會讓來源進貨單、烘焙批次鎖定
+
+### 8.9 訂購單（2026-12）
+- 存檔：只驗證與記錄，不寫 inventory_movements、不影響應收
+- 修改：已出貨的明細不能換產品、不能刪除、數量不能少於已出貨量；有出貨後客戶不可改；已取消的要先重新開啟
+- 刪除：沒有任何出貨才可刪除；否則「結案」
+- 轉銷貨單：勾選同一位客戶（或都是散客）、進行中的訂購單 → 開新增銷貨單，明細帶 `order_item_id`、數量預設為未出貨量，可改少（部分出貨）或刪除；運費、折扣只帶入尚未出貨過的訂購單
+- 銷貨單存檔檢查（`order_item_id`）：同產品、同客戶、訂單進行中（修改原本就連結的明細時不受結案限制）、數量 ≤ 未出貨量（同一張銷貨單多列合計）
+- 烘焙需求：見第 18 節
 
 ---
 
@@ -1134,3 +1174,51 @@ GET = 查看、其他方法 = 修改；後端每個請求都檢查（`api/lib/pe
 | 路徑 | 方法 | 說明 |
 |---|---|---|
 | `/api/item-wizard` | POST `{ items: [{ roasted_name, roast_level?, shelf_life_days?, products: [{ name, net_weight_g, category?, retail_price?, wholesale_price?, sku? }] }] }` | 回傳 `{ created_roasted, reused_roasted, created_products, skipped_products }`（名稱陣列） |
+
+---
+
+## 18. 訂購單與烘焙需求
+
+目的：LINE 接單先記訂購單，累積到一定量再依訂單品項烘焙，烘好再出貨。流程：
+
+```
+LINE 接單 → 訂購單（不扣庫存、不立應收）
+             ↓ 彙總
+        烘焙需求：依熟豆品項加總未出貨 kg − 現有熟豆庫存 = 待烘 kg
+             ↓ 「建立烘焙批次」帶入熟豆品項＋建議投入生豆（先進先出選批號）
+        烘焙批次（熟豆入庫）
+             ↓
+        訂購單「轉銷貨單」（可多張合併、可部分出貨）→ 扣熟豆＋包材、立應收
+```
+
+| # | 項目 | 決議 |
+|---|---|---|
+| 1 | 預收款 | **不掛預收**：訂購單不能收款；收款一律在出貨後的銷貨單沖帳 |
+| 2 | 批量門檻 | **不設**：烘焙需求只列出待烘量，何時開烘自行判斷 |
+| 3 | 訂閱 | **改走訂購單**：待出貨清單產生訂購單，算進烘焙需求 |
+| 4 | 輸入方式 | **手動建單**（不做 LINE 訊息解析）；訂購單內可直接「＋新增」客戶 |
+| 5 | 部分出貨 | 可以；已出貨量由銷貨明細即時加總，不另存 |
+| 6 | 結案／取消 | 沒出過貨 → 取消或刪除；出過一部分、剩下不出 → 結案（剩餘量不算需求）；都可重新開啟 |
+| 7 | 資料庫升級 | API 第一次被呼叫時自動補資料表與欄位（`api/lib/migrate.js`，每個執行個體檢查一次）；`db/migrations/007_orders.sql` 為同內容的手動版本 |
+
+**烘焙需求計算**（`GET /api/orders/demand`，`api/transaction/orders.js`）：
+- 範圍：狀態「進行中」的訂購單、未出貨數量 > 0 的明細；`to` 有值時只算需求日 ≤ to（沒填需求日的一律算）
+- 訂單需求 kg = Σ 未出貨數量 × 產品每包淨重 ÷ 1000（產品沒指定熟豆品項或沒填淨重 → 列在「不需烘焙的品項」）
+- 待烘 kg = max(0, 訂單需求 kg − max(0, 現有熟豆庫存))；熟豆庫存為全期間、所有批次合計（不分需求日）
+- 失重率 = 該熟豆品項最近 10 批的加權平均（Σ投入−Σ產出）÷ Σ投入；沒有紀錄 → 全部批次平均 → 預設 15%
+- 建議投入生豆 kg = 待烘 kg ÷ (1 − 失重率)
+- 生豆配方 = 最近一批各生豆投入比例；各生豆需要量 = 建議投入 × 比例，並列出現有庫存與不足量
+- 「建立烘焙批次」：前端開新增烘焙批次，帶入熟豆品項、備註（訂購單號）、各生豆依批號先進先出分配建議 kg；產出 kg 由使用者烘完填
+
+權限：模組同銷貨（`sales`）；從烘焙需求建立烘焙批次需要生產模組（`production`）寫入權限。
+
+| 路徑 | 方法 | 說明 |
+|---|---|---|
+| `/api/orders` | GET（`?view=open｜all&from=&to=&status=&progress=&customer_id=&product_id=`） | `open`（預設）= 進行中且未出貨完，不看日期、依需求日排序；`all` = 依訂購日期區間 |
+| `/api/orders` | POST `{ order_date, order_no?, need_date?, customer_id?, channel?, payment_method?, discount?, shipping_fee?, note?, items: [{ product_id, grind_size?, qty, unit_price, note? }] }` | 新增 |
+| `/api/orders/{id}` | GET／PUT／DELETE | 讀取（含每筆明細 shipped_qty、remaining_qty、出貨的銷貨單）、修改（明細帶 item_id 表示既有明細）、刪除 |
+| `/api/orders/{id}` | PATCH `{ status }` | 結案／取消／重新開啟（進行中） |
+| `/api/orders/next-no` | GET（`?date=`） | 預覽下一個單號 |
+| `/api/orders/demand` | GET（`?to=`） | 烘焙需求 `{ data: [熟豆品項…], others, summary }` |
+
+銷貨單 POST／PUT 的明細可帶 `order_item_id`；GET 明細另回傳 `order_item_id`、`order_id`、`order_no`。訂閱 `POST /api/subscriptions/generate` 改回傳 `{ order_id, order_no }`；`GET /api/subscriptions/{id}` 另回傳 `orders`。
