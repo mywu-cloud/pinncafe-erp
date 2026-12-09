@@ -5,6 +5,7 @@
 >
 > **實作狀態**：Phase 1～5 已完成（建表語法見 `db/schema.sql`；既有資料庫升級見 `db/migrations/`）。實作決議與對原規格的調整集中記錄在 [第 11 節](#11-phase-1-實作決議)（Phase 1）與 [第 12 節](#12-phase-2-實作決議)（Phase 2）、[第 13 節](#13-期初庫存)（期初庫存）、[第 14 節](#14-phase-3-實作決議)（Phase 3）、[第 15 節](#15-phase-4-實作決議)（Phase 4）、[第 16 節](#16-phase-5-實作決議)（Phase 5）、[第 18 節](#18-訂購單與烘焙需求)（訂購單），各表欄位也已同步更新。
 > 技術選型：Cloudflare Pages（前端）＋ Pages Functions／Workers（API）＋ D1（SQLite）。
+> **前端改版必做**：修改 `web/admin/app.js` 或 `style.css` 時，要把 `web/admin/index.html` 裡的 `?v=` 版本號加一（例 `app.js?v=11` → `?v=12`），否則瀏覽器會繼續用快取的舊版，新頁面點了會跳回進貨單。
 
 ---
 
