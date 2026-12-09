@@ -418,6 +418,7 @@ footer { text-align:center; color:var(--muted); font-size:12px; margin-top:30px;
   <li><span class="co">6</span> 收到錢後按「登錄收款」（見第 8 章）。</li>
 </ol>
 <div class="warn"><b>熟豆不足：</b>存檔時會先提醒，確認後仍可存檔（先出貨、晚點補烘焙批次）。補登烘焙批次後，把這張銷貨單打開重新存檔一次，就會重新分配到正確的批次。</div>
+<div class="tip"><b>LINE 訂單</b>請先開訂購單，烘好後從訂購單「轉銷貨單」（見第 7 章）；門市現場賣出才直接開銷貨單。由訂購單轉入的明細下方會顯示訂購單號。</div>
 <div class="note"><b>收款狀態不能手動改</b>：一律由收款沖帳決定（未收／部分收款／已收清）。現金、LINE Pay、刷卡也要登錄收款。</div>
 
 <h3>列印銷貨單</h3>
@@ -438,25 +439,112 @@ footer { text-align:center; color:var(--muted); font-size:12px; margin-top:30px;
 <!-- ============================================================ 訂購單 -->
 <section class="ch" id="c16">
 <h2>7. 訂購單與烘焙需求　<span class="where">交易 → 訂購單、生產 → 烘焙需求</span></h2>
-<p>從 LINE 接到訂單時先開<b>訂購單</b>，累積一段時間後看<b>烘焙需求</b>決定要烘哪些豆、各烘多少，烘好再把訂購單<b>轉成銷貨單</b>出貨。訂購單本身<b>不扣庫存、不產生應收</b>，也不能收款。</p>
+<p>從 LINE 接到訂單時先開<b>訂購單</b>，累積一段時間後看<b>烘焙需求</b>決定要烘哪些豆、各烘多少，烘好再把訂購單<b>轉成銷貨單</b>出貨。</p>
+<div class="flow">
+  <span class="b">LINE 接單</span><span class="a">→</span><span class="b">訂購單</span><span class="a">→</span><span class="b">烘焙需求</span><span class="a">→</span><span class="b">烘焙批次</span><span class="a">→</span><span class="b">轉銷貨單</span><span class="a">→</span><span class="b">收款沖帳</span>
+</div>
+<div class="note"><b>訂購單不扣庫存、不產生應收，也不能收款。</b>扣熟豆／包材、產生應收都發生在「轉銷貨單」存檔那一刻；收款一律在出貨後的銷貨單沖帳。</div>
+
+<h3>① 接單：新增訂購單　<span class="where">交易 → 訂購單 →「＋ 新增訂購單」</span></h3>
 <figure class="shot">
-  <div class="bar"><span class="dots">●●●</span>生產 → 烘焙需求</div>
+  <div class="bar"><span class="dots">●●●</span>新增訂購單</div>
   <div class="body"><div class="main">
-    <div class="m-card"><table class="m-tbl"><tr><th>熟豆品項</th><th>最早需求日</th><th class="n">訂單需求 kg</th><th class="n">現有熟豆 kg</th><th class="n">待烘 kg</th><th class="n">失重率</th><th class="n">建議投入生豆</th><th></th></tr>
-      <tr><td>▾ 招牌綜合（中深焙）</td><td>2026-12-12</td><td class="n">8.50</td><td class="n">3.20</td><td class="n up">5.30</td><td class="n">16.0%</td><td class="n">6.31</td><td><span class="m-btn">建立烘焙批次</span><span class="co">3</span></td></tr>
-      <tr><td>　O20261209-01　王小明</td><td>2026-12-12</td><td class="n">2.50</td><td colspan="5">招牌綜合 250g × 10</td></tr>
-      <tr><td>▸ 耶加雪菲 水洗（淺焙）</td><td>2026-12-15</td><td class="n">1.00</td><td class="n">4.00</td><td class="n">庫存足夠</td><td class="n">15.0%</td><td class="n"></td><td></td></tr></table></div>
+    <div class="m-row"><div class="m-f">訂購日期 *<span class="in">2026-12-09</span></div><div class="m-f">需求日期（預計出貨）<span class="in">2026-12-12</span></div><span class="co">1</span><div class="m-f">客戶<span class="in sel">王小明（零售價）</span></div><span class="m-link">＋新增</span><span class="co">2</span></div>
+    <div class="m-row"><div class="m-f">通路<span class="in sel">LINE</span></div><div class="m-f">付款方式（出貨時帶入）<span class="in sel">轉帳</span></div><div class="m-f" style="flex:2">備註（LINE 對話重點）<span class="in">週五前寄出，要手沖研磨</span></div></div>
+    <div class="m-sec">明細 <span class="m-btn">＋ 新增一筆</span></div>
+    <div class="m-card"><table class="m-tbl"><tr><th>產品</th><th>研磨</th><th class="n">數量</th><th class="n">單價</th><th class="n">小計</th><th class="n">熟豆 kg</th><th class="n">已出貨</th></tr>
+      <tr><td>招牌綜合 250g</td><td>手沖</td><td class="n">10</td><td class="n">380</td><td class="n">3,800</td><td class="n">2.50</td><td class="n">0</td></tr>
+      <tr><td>衣索比亞 耶加雪菲 250g</td><td>原豆</td><td class="n">2</td><td class="n">450</td><td class="n">900</td><td class="n">0.50</td><td class="n">0</td></tr></table></div>
+    <div class="m-tot"><span>運費 60</span><span><b>合計 4,760</b></span><span>熟豆合計 3.00 kg</span><span class="co">3</span></div>
+    <div class="m-act"><span class="m-btn">取消訂單</span><span class="m-btn">轉銷貨單</span><span class="m-btn">取消</span><span class="m-btn pri">存檔</span><span class="co">4</span></div>
   </div></div>
 </figure>
 <ol class="steps">
-  <li><span class="co">1</span> <b>接單</b>：交易 → 訂購單 → 「＋ 新增訂購單」。選客戶（LINE 新客人可按客戶旁的「＋新增」直接建立）、需求日期（預計出貨日）、產品、研磨、數量；備註可記 LINE 對話重點。存檔後不會扣任何庫存。</li>
-  <li><span class="co">2</span> <b>看要烘多少</b>：生產 → 烘焙需求。系統把所有「進行中」訂購單還沒出貨的數量，依熟豆品項換算成 kg，扣掉現有熟豆庫存，得出<b>待烘 kg</b>；再用這支熟豆最近 10 批的失重率反推<b>建議投入生豆 kg</b>，並依最近一批的生豆比例列出各生豆需要量與庫存（不夠會標示「不足」）。點品項可展開是哪些訂購單。「需求日截止」可以只看某天以前要出的單。</li>
-  <li><span class="co">3</span> <b>開烘</b>：按「建立烘焙批次」，會帶入熟豆品項、依先進先出選好生豆批號與建議投入 kg。烘完填實際的投入與產出 kg 再存檔。</li>
-  <li><span class="co">4</span> <b>出貨</b>：回到訂購單，勾選同一位客戶的訂購單（可多張合併）按「轉銷貨單」。數量預設為還沒出貨的量，可以改少（部分出貨），不出的明細直接刪除。存檔銷貨單時才扣熟豆、包材並產生應收。</li>
-  <li><span class="co">5</span> <b>進度</b>：訂購單列表顯示「未出貨／部分出貨／已出貨」與「已出／訂購」數量；已過需求日的會標示「已過」。全部出貨完就不再出現在「未完成」清單。</li>
+  <li><span class="co">1</span> 填訂購日期與<b>需求日期</b>（預計出貨日）。需求日用來排序、判斷逾期，也能在烘焙需求只看某天以前要出的單。</li>
+  <li><span class="co">2</span> 選客戶。LINE 新客人不用跳到主檔，直接按「＋新增」填姓名、LINE ID、電話、收件地址就建好並選取。選好客戶會顯示他的喜好、LINE ID 與收件地址。</li>
+  <li><span class="co">3</span> 選產品、研磨、數量，單價依客戶價格等級自動帶入；右邊即時顯示這張單需要多少熟豆。運費、折扣可先填。</li>
+  <li><span class="co">4</span> 存檔，單號自動產生 <code>O日期-流水號</code>。<b>不會扣任何庫存。</b></li>
 </ol>
-<div class="note"><b>運費、折扣</b>：在訂購單上填，轉銷貨單時只在這張訂購單<b>第一次出貨</b>時帶入，之後的部分出貨不會重複收。</div>
-<div class="warn"><b>取消與結案</b>：還沒出過貨的訂購單可以「取消」或刪除；已經出過一部分、剩下的不出了，請按「結案」，剩下的數量就不再算進烘焙需求。兩者都可以「重新開啟」。刪除銷貨單時，訂購單的已出貨量會自動退回。</div>
+
+<h3>② 看要烘多少：烘焙需求　<span class="where">生產 → 烘焙需求</span></h3>
+<figure class="shot">
+  <div class="bar"><span class="dots">●●●</span>生產 → 烘焙需求</div>
+  <div class="body"><div class="main">
+    <div class="m-row"><div class="m-f" style="flex:0 0 150px">需求日截止<span class="in">（空白 = 全部）</span></div><span class="m-btn">重新整理</span><span class="co">1</span></div>
+    <div class="m-card"><table class="m-tbl"><tr><th>熟豆品項</th><th>最早需求日</th><th class="n">訂單需求 kg</th><th class="n">現有熟豆 kg</th><th class="n">待烘 kg</th><th class="n">失重率</th><th class="n">建議投入生豆</th><th>生豆（需要／庫存）</th><th></th></tr>
+      <tr><td>▾ 招牌綜合（中深焙）</td><td>2026-12-12</td><td class="n">8.50</td><td class="n">3.20</td><td class="n up"><b>5.30</b></td><td class="n">16.0%</td><td class="n">6.31</td><td>巴西 60%：3.79／48.00<br>哥倫比亞 40%：2.52／1.80 <span class="m-tag w">不足 0.72</span></td><td><span class="m-btn">建立烘焙批次</span></td></tr>
+      <tr><td>　O20261209-01　王小明</td><td>2026-12-12</td><td class="n">2.50</td><td colspan="6">招牌綜合 250g・手沖 × 10</td></tr>
+      <tr><td>　O20261209-04　好鄰居咖啡</td><td>2026-12-15</td><td class="n">6.00</td><td colspan="6">招牌綜合 1kg × 6</td></tr>
+      <tr><td>▸ 耶加雪菲 水洗（淺焙）</td><td>2026-12-12</td><td class="n">0.50</td><td class="n">4.00</td><td class="n"><span class="m-tag">庫存足夠</span></td><td class="n">15.0%</td><td class="n"></td><td></td><td></td></tr></table></div>
+    <div style="margin-top:4px"><span class="co">2</span><span class="co">3</span><span class="co">4</span></div>
+  </div></div>
+</figure>
+<ol class="steps">
+  <li><span class="co">1</span> 系統把所有「進行中」訂購單<b>還沒出貨</b>的數量，依熟豆品項換算成 kg。「需求日截止」可以只看某天（含）以前要出的單；沒填需求日的訂購單一律算進來。</li>
+  <li><span class="co">2</span> <b>待烘 kg</b> = 訂單需求 kg − 現有熟豆庫存。庫存夠的會顯示「庫存足夠」，不用烘。點品項名稱可展開是哪幾張訂購單，點訂購單可直接打開。</li>
+  <li><span class="co">3</span> <b>建議投入生豆</b> = 待烘 kg ÷（1 − 失重率），失重率取這支熟豆最近 10 批的平均（滑鼠移到失重率上可看依據）。生豆比例沿用<b>最近一批</b>，各生豆需要量與現有庫存並列，庫存不夠會標「不足」——該補貨了。</li>
+  <li><span class="co">4</span> 器具、禮盒等不需烘焙的品項，列在頁面下方「不需烘焙的品項」，出貨時一樣從訂購單轉銷貨單。</li>
+</ol>
+<div class="tip"><b>沒有批量門檻：</b>系統只告訴你每支豆還差多少，什麼時候開烘、一爐烘多少由你決定。還沒烘過的熟豆品項沒有生豆比例，建立烘焙批次時自己選生豆。</div>
+
+<h3>③ 開烘：從烘焙需求建立烘焙批次</h3>
+<figure class="shot">
+  <div class="bar"><span class="dots">●●●</span>新增烘焙批次（由烘焙需求帶入）</div>
+  <div class="body"><div class="main">
+    <div class="m-notice">依烘焙需求帶入：待烘 5.30 kg，失重率 16.0%（最近 5 批），建議投入生豆 6.31 kg。生豆批號依先進先出帶入，可自行調整；「產出熟豆 kg」請烘完後填實際重量。</div>
+    <div class="m-row"><div class="m-f">烘焙日期 *<span class="in">2026-12-10</span></div><div class="m-f">熟豆品項 *<span class="in sel">招牌綜合（中深焙）</span></div><div class="m-f">產出熟豆 kg *<span class="in"></span></div><span class="co">2</span></div>
+    <div class="m-row"><div class="m-f" style="flex:3">備註<span class="in">依訂購單 O20261209-01、O20261209-04</span></div></div>
+    <div class="m-card"><table class="m-tbl"><tr><th>生豆批號</th><th class="n">投入 kg</th><th class="n">成本/kg</th></tr>
+      <tr><td>L20261102-02｜巴西 喜拉朵 日曬｜可用 48.00 kg</td><td class="n">3.79</td><td class="n">245.00</td></tr>
+      <tr><td>L20261108-01｜哥倫比亞 慧蘭 水洗｜可用 1.80 kg</td><td class="n">1.80</td><td class="n">328.00</td></tr></table></div>
+    <div style="margin-top:4px"><span class="co">1</span></div>
+  </div></div>
+</figure>
+<ol class="steps">
+  <li><span class="co">1</span> 在烘焙需求按「建立烘焙批次」：熟豆品項、備註（訂購單號）、生豆批號（先進先出）與建議投入 kg 都已帶好。生豆不夠時上方會提示差多少，可換批號或改量。</li>
+  <li><span class="co">2</span> 烘完把<b>實際</b>投入與產出 kg 填好存檔，熟豆入庫；回到烘焙需求，待烘 kg 就會減少。</li>
+</ol>
+
+<h3>④ 出貨：訂購單轉銷貨單　<span class="where">交易 → 訂購單</span></h3>
+<figure class="shot">
+  <div class="bar"><span class="dots">●●●</span>交易 → 訂購單（未完成）</div>
+  <div class="body"><div class="main">
+    <div class="m-row"><div class="m-f" style="flex:0 0 190px">檢視<span class="in sel">未完成（還沒出貨完）</span></div><span style="flex:1"></span><span class="m-btn">烘焙需求</span><span class="m-btn">轉銷貨單</span><span class="co">2</span><span class="m-btn pri">＋ 新增訂購單</span></div>
+    <div class="m-card"><table class="m-tbl"><tr><th></th><th>訂購日</th><th>需求日</th><th>單號</th><th>客戶</th><th>品項</th><th class="n">已出／訂購</th><th class="n">待出熟豆 kg</th><th>進度</th></tr>
+      <tr><td>☑</td><td>12-09</td><td>12-12</td><td>O20261209-01</td><td>王小明</td><td>招牌綜合 250g×10、耶加雪菲 250g×2</td><td class="n">0／12</td><td class="n">3.00</td><td><span class="m-tag w">未出貨</span></td></tr>
+      <tr><td>☐</td><td>12-05</td><td>12-08 <span class="m-tag w">已過</span></td><td>O20261205-02</td><td>好鄰居咖啡</td><td>招牌綜合 1kg×10</td><td class="n">4／10</td><td class="n">6.00</td><td><span class="m-tag u">部分出貨</span></td></tr>
+      <tr><td>☐</td><td>12-02</td><td>12-04</td><td>O20261202-01 <span class="m-tag">訂閱</span></td><td>李美華</td><td>耶加雪菲 250g×2</td><td class="n">0／2</td><td class="n">0.50</td><td><span class="m-tag w">未出貨</span></td></tr></table></div>
+    <div style="margin-top:4px"><span class="co">1</span></div>
+  </div></div>
+</figure>
+<figure class="shot">
+  <div class="bar"><span class="dots">●●●</span>新增銷貨單（由訂購單轉入）</div>
+  <div class="body"><div class="main">
+    <div class="m-notice">由訂購單 O20261209-01 轉入：數量預設為未出貨量，可以改少（部分出貨），不需要出的明細直接刪除。運費、折扣只在訂購單第一次出貨時帶入。</div>
+    <div class="m-card"><table class="m-tbl"><tr><th>產品</th><th>研磨</th><th class="n">數量</th><th class="n">單價</th><th class="n">扣熟豆 kg</th><th></th></tr>
+      <tr><td>招牌綜合 250g<br><span style="color:var(--muted);font-size:11px">訂購單 O20261209-01</span></td><td>手沖</td><td class="n">10</td><td class="n">380</td><td class="n down">−2.50</td><td><span class="m-link">刪除</span></td></tr>
+      <tr><td>衣索比亞 耶加雪菲 250g<br><span style="color:var(--muted);font-size:11px">訂購單 O20261209-01</span></td><td>原豆</td><td class="n">1</td><td class="n">450</td><td class="n down">−0.25</td><td><span class="m-link">刪除</span></td></tr></table></div>
+    <div style="margin-top:4px"><span class="co">3</span></div>
+    <div class="m-act"><span class="m-btn">取消</span><span class="m-btn pri">存檔</span><span class="co">4</span></div>
+  </div></div>
+</figure>
+<ol class="steps">
+  <li><span class="co">1</span> 「未完成」清單只列還沒出貨完的訂購單，依需求日排序；過了需求日的標「已過」，訂閱產生的標「訂閱」。「已出／訂購」與「進度」（未出貨／部分出貨／已出貨）會隨出貨自動更新。要看全部或已完成的單，把檢視改成「全部」並選日期區間。</li>
+  <li><span class="co">2</span> 勾選要出貨的訂購單，按「轉銷貨單」。<b>同一位客戶</b>的多張訂購單可以合併成一張銷貨單；不同客戶要分開轉。也可以打開單張訂購單按「轉銷貨單」。</li>
+  <li><span class="co">3</span> 銷貨單帶入客戶、通路、付款方式與明細，數量預設為<b>還沒出貨的量</b>。這次只出一部分就把數量改少（例：耶加雪菲 2 包只先出 1 包），不出的明細直接刪除。產品不能改（要換產品請先改訂購單）。</li>
+  <li><span class="co">4</span> 存檔：這時才<span class="down">扣熟豆與包材</span>、產生應收。之後收款、列印、發票都和一般銷貨單一樣（見第 6、8 章）。</li>
+</ol>
+
+<h3>修改、取消與結案</h3>
+<table class="doc">
+  <tr><th>情況</th><th>怎麼做</th></tr>
+  <tr><td>客人改數量、加品項</td><td>打開訂購單直接改後存檔。已出貨的明細不能換產品或刪除，數量不能少於已出貨量；出過貨後客戶不能改。</td></tr>
+  <tr><td>客人整張不要了（還沒出貨）</td><td>按「取消訂單」（保留紀錄）或「刪除」。取消後不算烘焙需求。</td></tr>
+  <tr><td>已經出一部分，剩下不出了</td><td>按「<b>結案</b>」，剩下的數量不再算烘焙需求、也不能再轉銷貨單。</td></tr>
+  <tr><td>取消或結案按錯了</td><td>按「重新開啟」恢復成進行中。</td></tr>
+  <tr><td>出貨的銷貨單開錯了</td><td>刪除或修改那張銷貨單，訂購單的已出貨量會自動退回／更新。</td></tr>
+</table>
+<div class="note"><b>運費、折扣</b>：在訂購單上填，轉銷貨單時只在這張訂購單<b>第一次出貨</b>時帶入，之後的部分出貨不會重複收；需要的話可在銷貨單上自行調整。</div>
 <div class="note"><b>訂閱</b>：訂閱的「待出貨」現在是產生訂購單（見第 11 章），一樣會算進烘焙需求，烘好後從訂購單轉銷貨單。</div>
 </section>
 
@@ -525,10 +613,20 @@ footer { text-align:center; color:var(--muted); font-size:12px; margin-top:30px;
 <!-- ============================================================ 9 -->
 <section class="ch" id="c9">
 <h2>11. 訂閱　<span class="where">交易 → 訂閱</span></h2>
+<figure class="shot">
+  <div class="bar"><span class="dots">●●●</span>交易 → 訂閱 → 待出貨</div>
+  <div class="body"><div class="main">
+    <div class="m-row"><div class="m-f" style="flex:0 0 150px">產生日<span class="in">2026-12-09</span></div><span class="m-btn">重新整理</span><span style="flex:1"></span><span class="m-btn pri">產生勾選的訂購單</span><span class="co">3</span></div>
+    <div class="m-card"><table class="m-tbl"><tr><th>☑</th><th>應出貨日</th><th>客戶</th><th>產品</th><th class="n">數量</th><th class="n">金額</th><th>頻率</th><th>產生後下次</th></tr>
+      <tr><td>☑</td><td>2026-12-04 <span class="m-tag w">已過期</span></td><td>豆好選物 電商</td><td>招牌綜合 250g</td><td class="n">10</td><td class="n">3,100</td><td>雙週</td><td>2026-12-18</td></tr>
+      <tr><td>☑</td><td>2026-12-09</td><td>李美華</td><td>耶加雪菲 250g</td><td class="n">2</td><td class="n">936</td><td>每月</td><td>2027-01-09</td></tr></table></div>
+    <div style="margin-top:4px"><span class="co">2</span></div>
+  </div></div>
+</figure>
 <ol class="steps">
   <li>按「＋ 新增訂閱」：選客戶、產品、研磨、每期數量、單價、頻率（每週／雙週／每月）、下次出貨日、開始日期，以及通路與付款方式。</li>
-  <li>到「待出貨」清單設定產生日，列出到期（下次出貨日在這天或之前）的訂閱。</li>
-  <li>勾選後按「產生勾選的訂購單」：每個訂閱產生一張訂購單（需求日 = 應出貨日），下次出貨日自動往後推一期。訂購單不扣庫存，所以不會檢查庫存。</li>
+  <li><span class="co">2</span> 到「待出貨」清單設定產生日，列出到期（下次出貨日在這天或之前）的訂閱。</li>
+  <li><span class="co">3</span> 勾選後按「產生勾選的訂購單」：每個訂閱產生一張訂購單（需求日 = 應出貨日），下次出貨日自動往後推一期。訂購單不扣庫存，所以不會檢查庫存。</li>
   <li>產生的訂購單會算進「烘焙需求」；烘好後到「訂購單」勾選轉銷貨單出貨（見第 7 章）。</li>
   <li>打開訂閱可看到每一期的訂購單與出貨進度。要停止就把狀態改成「暫停」或「取消」（已產生過訂購單的訂閱不能刪除）。</li>
 </ol>
@@ -639,6 +737,11 @@ footer { text-align:center; color:var(--muted); font-size:12px; margin-top:30px;
   <tr><td>熟豆庫存變負數</td><td>銷貨時熟豆不足仍存檔。補登烘焙批次後，把那張銷貨單重新存檔一次。</td></tr>
   <tr><td>現金收款也要記嗎？</td><td>要。現金、LINE Pay、刷卡都在銀行收支入帳到對應帳戶並沖帳，銷貨單才會顯示已收清。</td></tr>
   <tr><td>期初庫存沒出現在查詢的「期初」欄</td><td>期初日期要早於查詢起日，請填開帳日的前一天。</td></tr>
+  <tr><td>訂購單刪不掉／不能取消</td><td>已經有出貨（轉過銷貨單）。剩下不出的請按「結案」；真的要刪，先刪掉出貨的銷貨單。</td></tr>
+  <tr><td>轉銷貨單時說「客戶不同」</td><td>一張銷貨單只能合併同一位客戶的訂購單，請分開勾選轉單。</td></tr>
+  <tr><td>轉銷貨單時說「超過未出貨數量」</td><td>數量不能大於訂購單還沒出貨的量。客人加量請先修改訂購單，再轉銷貨單。</td></tr>
+  <tr><td>烘焙需求沒出現某張訂購單</td><td>該單已結案、取消或全部出貨；或需求日晚於「需求日截止」。產品沒設熟豆品項或每包淨重時會列在「不需烘焙的品項」。</td></tr>
+  <tr><td>烘焙需求的建議生豆比例不對</td><td>比例沿用這支熟豆<b>最近一批</b>的投入比例，換配方後烘一批就會更新；建立烘焙批次時也可直接改批號與 kg。</td></tr>
   <tr><td>員工登不進來</td><td>除了「系統 → 使用者」新增之外，也要在 Cloudflare Access 加入該 email。</td></tr>
   <tr><td>畫面沒出現新功能</td><td>按 Ctrl＋F5（Mac：⌘＋Shift＋R）強制重新整理。</td></tr>
 </table>
